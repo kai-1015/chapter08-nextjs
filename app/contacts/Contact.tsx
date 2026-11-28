@@ -142,10 +142,10 @@ export default function Contact() {
           </label>
 
           <div className="min-w-0 flex-1">
+            {/* // RHFに名前の入力欄を登録する */}
             <input
               id="name"
               type="text"
-              // RHFに名前の入力欄を登録する
               {...register("name")}
               disabled={isSubmitting}
               aria-invalid={!!errors.name}
@@ -171,11 +171,12 @@ export default function Contact() {
           </label>
 
           <div className="min-w-0 flex-1">
+            {/*  ブラウザ標準のメール形式チェックを有効にする */}
+            {/* RHFにも同じ入力欄を登録する */}
             <input
               id="email"
               // ブラウザ標準のメール形式チェックを有効にする
               type="email"
-              // RHFにも同じ入力欄を登録する
               {...register("email")}
               disabled={isSubmitting}
               aria-invalid={!!errors.email}
@@ -201,9 +202,9 @@ export default function Contact() {
           </label>
 
           <div className="min-w-0 flex-1">
+            {/* RHFに本文の入力欄を登録する */}
             <textarea
               id="message"
-              // RHFに本文の入力欄を登録する
               {...register("message")}
               disabled={isSubmitting}
               aria-invalid={!!errors.message}

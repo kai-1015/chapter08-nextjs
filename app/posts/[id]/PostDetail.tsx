@@ -118,10 +118,10 @@ export default function PostDetail({ id }: Props) {
                     {/* カテゴリーIDをkeyに、名前を表示に使用する */}
                     {post.categories.map((category) => (
                         <span
-                            key={category.id}
+                            key={category}
                             className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
                         >
-                            {category.name}
+                            {category}
                         </span>
                     ))}
                 </div>

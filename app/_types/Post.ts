@@ -6,8 +6,5 @@ export type Post = {
     content: string;
     thumbnailUrl: string;
     createdAt: string;
-    categories: {
-        id: number;
-        name: string;
-    }[];
+    categories: string[];
 };
