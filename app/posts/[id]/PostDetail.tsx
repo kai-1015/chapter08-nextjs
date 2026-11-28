@@ -2,10 +2,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-// Next.js独自のコンポーネント
 import Link from "next/link";
 import Image from "next/image";
-import type { Post } from "../../_types/Post";
+import type { MicroCmsPost } from "../../_types/MicroCmsPost";
 
 // 親のpage.tsxから受け取るpropsの型
 // URLから取得したidは文字列string型
@@ -13,17 +12,16 @@ type Props = {
     id: string;
 };
 
-// 記事詳細を表示するコンポーネント
 // propsからidを分割代入で受け取る
 export default function PostDetail({ id }: Props) {
-    // 記事1件のデータを管理
+    // 記事1件のデータを管理する
     // 取得前はnull
-    const [post, setPost] = useState<Post | null>(null);
+    const [post, setPost] = useState<MicroCmsPost | null>(null);
 
-    // 読み込み状態を管理
+    // 読み込み状態を管理する
     const [isLoading, setIsLoading] = useState(true);
 
-    // エラーメッセージを管理
+    // エラーメッセージを管理する
     const [error, setError] = useState("");
 
     // idが変わったときに記事を取得する
@@ -36,30 +34,34 @@ export default function PostDetail({ id }: Props) {
                 setError("");
                 setPost(null);
 
-                // URLのidを使って記事1件を取得
+                // microCMSからidに対応する記事1件を取得する
                 const res = await fetch(
-                    `https://1hmfpsvto6.execute-api.ap-northeast-1.amazonaws.com/dev/posts/${id}`,
-                    { signal: controller.signal }
+                    `https://fez1tprxxh.microcms.io/api/v1/posts/${id}`,
+                    {
+                        signal: controller.signal,
+                        headers: {
+                            "X-MICROCMS-API-KEY": process.env.NEXT_PUBLIC_MICROCMS_API_KEY as string,
+                        },
+                    }
                 );
 
-                // HTTPエラーを確認
+                // HTTPエラーを確認する
                 if (!res.ok) {
                     throw new Error("記事を取得できませんでした");
                 }
 
-                // APIのレスポンスを型付きで取得
-                // { post: 記事データ } という形式を想定
-                const data: { post: Post } = await res.json();
+                // microCMSの記事詳細は記事オブジェクトが直接返される
+                const data: MicroCmsPost = await res.json();
 
-                // 通信が中止されていなければ記事を保存
+                // 通信が中止されていなければ記事を保存する
                 if (!controller.signal.aborted) {
-                    setPost(data.post);
+                    setPost(data);
                 }
             } catch (e) {
                 // 通信中止によるエラーは表示しない
                 if (controller.signal.aborted) return;
 
-                // 発生したエラーのメッセージを保存
+                // 発生したエラーのメッセージを保存する
                 setError(
                     e instanceof Error
                         ? e.message
@@ -75,7 +77,7 @@ export default function PostDetail({ id }: Props) {
 
         fetchPost();
 
-        // アンマウント時やid変更時に通信を中止
+        // アンマウント時やid変更時に通信を中止する
         return () => controller.abort();
     }, [id]);
 
@@ -97,9 +99,9 @@ export default function PostDetail({ id }: Props) {
     return (
         <main className="container mx-auto px-4 py-8">
             <article>
-                {/* サムネイル */}
+                {/* thumbnailオブジェクトから画像URLを取得する */}
                 <Image
-                    src={post.thumbnailUrl}
+                    src={post.thumbnail.url}
                     alt={post.title}
                     width={800}
                     height={400}
@@ -118,10 +120,10 @@ export default function PostDetail({ id }: Props) {
                     {/* カテゴリーIDをkeyに、名前を表示に使用する */}
                     {post.categories.map((category) => (
                         <span
-                            key={category}
+                            key={category.id}
                             className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
                         >
-                            {category}
+                            {category.name}
                         </span>
                     ))}
                 </div>
@@ -131,7 +133,7 @@ export default function PostDetail({ id }: Props) {
                     {post.title}
                 </h1>
 
-                {/* 記事本文 */}
+                {/* HTML形式の記事本文を表示する */}
                 <div
                     className="text-gray-700"
                     dangerouslySetInnerHTML={{ __html: post.content }}

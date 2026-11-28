@@ -5,9 +5,11 @@ const nextConfig: NextConfig = {
   // 外部画像の表示を許可する設定
   images: {
     remotePatterns: [
+      // microCMSの外部画像を許可する
       {
         protocol: "https",
-        hostname: "placehold.jp",
+        hostname: "images.microcms-assets.io",
+        pathname: "/assets/**",
       },
     ],
   },

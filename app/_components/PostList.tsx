@@ -1,20 +1,19 @@
-// Next.jsに「このコンポーネントでは、ブラウザ側で動くReactの機能を使います」と伝える宣言
+// ブラウザ側でReact Hooksを使用するための宣言
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { Post } from "../_types/Post";
-// next.jsでは独自の画像コンポーネントを使用する
+import type { MicroCmsPost } from "../_types/MicroCmsPost";
 import Image from "next/image";
 
 export default function PostList() {
-  //管理状態を明示
-  const [posts, setPosts] = useState<Post[]>([]);
+  // microCMSの記事一覧を配列として管理する
+  const [posts, setPosts] = useState<MicroCmsPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // 中止用のコントローラーを作る
+    // 通信中止用のコントローラーを作成する
     const controller = new AbortController();
 
     const fetchPosts = async () => {
@@ -22,29 +21,38 @@ export default function PostList() {
         setIsLoading(true);
         setError("");
 
+        // microCMSから記事一覧を取得する
         const res = await fetch(
-          "https://1hmfpsvto6.execute-api.ap-northeast-1.amazonaws.com/dev/posts",
-          { signal: controller.signal }
+          "https://fez1tprxxh.microcms.io/api/v1/posts",
+          {
+            signal: controller.signal,
+            headers: {
+              "X-MICROCMS-API-KEY": process.env.NEXT_PUBLIC_MICROCMS_API_KEY as string,
+            },
+          }
         );
 
+        // HTTPエラーを確認する
         if (!res.ok) {
           throw new Error("記事を取得できませんでした");
         }
 
-        // APIレスポンスのpostsプロパティを、Post型の配列として定義
-        const data: { posts: Post[] } = await res.json();
+        // 記事一覧はcontentsプロパティに格納されている
+        const data: { contents: MicroCmsPost[] } = await res.json();
 
+        // 通信が中止されていなければ記事一覧を保存する
         if (!controller.signal.aborted) {
-          setPosts(data.posts);
+          setPosts(data.contents);
         }
-        // catch (e)のeは、throw new Error()で投げられたエラーを受け取るための変数
       } catch (e) {
+        // 通信中止によるエラーは表示しない
         if (controller.signal.aborted) return;
 
         setError(
           e instanceof Error ? e.message : "通信に失敗しました"
         );
       } finally {
+        // 通信が中止されていなければ読み込みを終了する
         if (!controller.signal.aborted) {
           setIsLoading(false);
         }
@@ -52,22 +60,19 @@ export default function PostList() {
     };
 
     fetchPosts();
-    //     return () => {
-    //   controller.abort();
-    // };の省略形
+
+    // アンマウント時に通信を中止する
     return () => controller.abort();
 
-    //ここの[]はuseEffectの依存配列であるが、
-    // 依存する値がないため、通常の再レンダリングでは再実行しない
-    // マウント時に実行され、アンマウント時にはクリーンアップされる
-    // 開発環境のStrict Modeでは追加実行される場合がある
+    // 依存配列が空なので通常の再レンダリングでは再実行しない
   }, []);
 
-
+  // 読み込み中の表示
   if (isLoading) {
     return <p className="py-6 text-center">読み込み中...</p>;
   }
 
+  // エラー発生時の表示
   if (error) {
     return <p role="alert">エラー：{error}</p>;
   }
@@ -83,9 +88,9 @@ export default function PostList() {
             href={`/posts/${post.id}`}
             className="flex flex-col sm:flex-row gap-4 border-b border-gray-200 py-4"
           >
-            {/* サムネイル */}
+            {/* thumbnailオブジェクトから画像URLを取得する */}
             <Image
-              src={post.thumbnailUrl}
+              src={post.thumbnail.url}
               alt={post.title}
               width={208}
               height={140}
@@ -99,15 +104,15 @@ export default function PostList() {
                   {new Date(post.createdAt).toLocaleDateString("ja-JP")}
                 </span>
 
-                {/* カテゴリーの配列を1件ずつ取り出して表示する */}
+                {/* カテゴリーオブジェクトを1件ずつ取り出す */}
                 {post.categories.map((category) => (
                   <span
-                    // カテゴリーIDをReactのkeyに使用する
-                    key={category}
+                    // カテゴリー固有のIDをkeyに使用する
+                    key={category.id}
                     className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
                   >
-                    {/* カテゴリーオブジェクトのnameを表示する */}
-                    {category}
+                    {/* カテゴリー名を表示する */}
+                    {category.name}
                   </span>
                 ))}
               </div>
@@ -117,7 +122,7 @@ export default function PostList() {
                 {post.title}
               </h2>
 
-              {/* 本文 */}
+              {/* HTML形式の記事本文を表示する */}
               <div
                 className="text-gray-700 line-clamp-2"
                 dangerouslySetInnerHTML={{ __html: post.content }}
@@ -129,4 +134,3 @@ export default function PostList() {
     </main>
   );
 }
-
