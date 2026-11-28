@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export default function Header() {
   return (
-    <header className="bg-gray-500 text-white">
+    <header className="bg-gray-700 text-white">
       <div className="flex flex-row items-center justify-between px-6 py-4">
         <h1 className="font-bold">
           {/* Link to=ではなく下記をつかう */}

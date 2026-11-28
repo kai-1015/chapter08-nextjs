@@ -1,12 +1,18 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  experimental: {
-    agentFeedback: true,
+  // 外部画像の表示を許可する設定
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "placehold.jp",
+      },
+    ],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+
+  // Tailwind CSSをTurbopackで処理する設定
   turbopack: {
     rules: {
       "*.css": {
