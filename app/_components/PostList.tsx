@@ -81,7 +81,7 @@ export default function PostList() {
           <Link
             key={post.id}
             href={`/posts/${post.id}`}
-            className="flex gap-4 border-b border-gray-200 py-4"
+            className="flex flex-col sm:flex-row gap-4 border-b border-gray-200 py-4"
           >
             {/* サムネイル */}
             <Image
@@ -89,7 +89,7 @@ export default function PostList() {
               alt={post.title}
               width={208}
               height={140}
-              className="w-52 h-auto object-contain shrink-0 self-start"
+              className="w-full sm:w-52 h-auto object-contain shrink-0 self-start"
             />
 
             <div className="flex-1 min-w-0">
@@ -99,12 +99,15 @@ export default function PostList() {
                   {new Date(post.createdAt).toLocaleDateString("ja-JP")}
                 </span>
 
+                {/* カテゴリーの配列を1件ずつ取り出して表示する */}
                 {post.categories.map((category) => (
                   <span
-                    key={category}
-                    className="bg-gray-200 text-gray-800 rounded-full px-3"
+                    // カテゴリーIDをReactのkeyに使用する
+                    key={category.id}
+                    className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
                   >
-                    {category}
+                    {/* カテゴリーオブジェクトのnameを表示する */}
+                    {category.name}
                   </span>
                 ))}
               </div>

@@ -115,12 +115,13 @@ export default function PostDetail({ id }: Props) {
                         {new Date(post.createdAt).toLocaleDateString("ja-JP")}
                     </time>
 
+                    {/* カテゴリーIDをkeyに、名前を表示に使用する */}
                     {post.categories.map((category) => (
                         <span
-                            key={category}
+                            key={category.id}
                             className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
                         >
-                            {category}
+                            {category.name}
                         </span>
                     ))}
                 </div>
