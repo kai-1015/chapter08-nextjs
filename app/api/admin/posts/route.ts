@@ -1,19 +1,24 @@
-import { prisma } from '@/app/_libs/prisma';
+import { prisma } from "@/app/_libs/prisma";
 import { NextResponse } from "next/server";
 
-// 記事一覧取得APIのレスポンスの型
-import type { PostIndexResponse } from "@/app/_types/api/Posts";
+// 共通のバリデーションとエラー処理
+import { postRequestSchema } from "@/app/_types/Post";
+import { handleApiError } from "@/app/_libs/apiError";
 
-//記事一覧の取得： GETという命名にすることで、GETリクエストの時にこの関数が呼ばれる
+// 共通のレスポンス型
+import type {
+    PostIndexResponse,
+    CreatePostResponse,
+} from "@/app/_types/Post";
+
+// 記事一覧取得API（GET）
 export const GET = async () => {
     try {
         const posts = await prisma.post.findMany({
             include: {
-                // カテゴリーも含めて取得
                 postCategories: {
                     include: {
                         category: {
-                            // カテゴリーのidとnameだけ取得
                             select: {
                                 id: true,
                                 name: true,
@@ -24,66 +29,79 @@ export const GET = async () => {
             },
             // 作成日時の降順で取得
             orderBy: {
-                createdAt: 'desc',
+                createdAt: "desc",
             },
-        })
-        return NextResponse.json({ posts });
+        });
+
+        // 日時をDate型からstring型に変換する
+        return NextResponse.json<PostIndexResponse>(
+            {
+                posts: posts.map((post) => ({
+                    ...post,
+                    createdAt: post.createdAt.toISOString(),
+                    updatedAt: post.updatedAt.toISOString(),
+                })),
+            },
+            { status: 200 }
+        );
+
     } catch (error) {
-        console.error(error);
-        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+        return handleApiError(error);
     }
-}
+};
 
-//記事新規作成のためのPOSTリクエストの処理  
-//投稿作成時に送られてくるリクエストのbodyの型を定義　
-export type CreatePostRequestBody = {
-    title: string,
-    content: string,
-    categories: { id: number }[],
-    thumbnailUrl: string
-}
-
-//投稿作成APIのレスポンスの型 フロントエンドへ返す情報の型を定義
-export type CreatePostResponse = {
-    id: number
-}
-
-//POSTという命名にすることで、POSTリクエストの時にこの関数が呼ばれる
+// 記事新規作成API（POST）
 export const POST = async (request: Request) => {
     try {
-        // リクエストのbodyを取得
-        const body: CreatePostRequestBody = await request.json()
+        // リクエストのデータを取得する
+        const body: unknown = await request.json();
 
-        // bodyの中から取り出す
-        const { title, content, categories, thumbnailUrl } = body
+        // Zodで入力値を検証する
+        const result = postRequestSchema.safeParse(body);
 
-        // 投稿をDBに生成　先に作成することで、記事のidを取得し、後で中間テーブルに登録するために使う
-        const data = await prisma.post.create({
-            data: {
-                title,
-                content,
-                thumbnailUrl,
-            }
-        })
+        // 不正な入力値の場合はDB操作を行わない
+        if (!result.success) {
+            return NextResponse.json(
+                { message: "記事の入力内容が不正です" },
+                { status: 400 }
+            );
+        }
 
-        //記事とカテゴリーの中間テーブルのレコードをDBに生成
-        //本来複数同時生成にはcreateManyを使うが、sqliteでは使えないため、for文で1件ずつ生成する
-        for (const category of categories) {
-            await prisma.postCategory.create({
+        // 検証済みのデータを取り出す
+        const { title, content, categories, thumbnailUrl } = result.data;
+
+        // 記事作成とカテゴリー登録をまとめて実行する
+        const data = await prisma.$transaction(async (tx) => {
+
+            // 記事をDBに登録する
+            const post = await tx.post.create({
                 data: {
-                    categoryId: category.id,
-                    postId: data.id,
-                }
-            })
-        }
-        // レスポンスを返す
-        return NextResponse.json<CreatePostResponse>({
-            id: data.id
-        })
-    } catch (error) {
-        if (error instanceof Error) {
-            return NextResponse.json({ message: error.message }, { status: 400 })
-        }
+                    title,
+                    content,
+                    thumbnailUrl,
+                },
+            });
 
+            // 記事とカテゴリーの紐付けを登録する
+            for (const category of categories) {
+                await tx.postCategory.create({
+                    data: {
+                        categoryId: category.id,
+                        postId: post.id,
+                    },
+                });
+            }
+
+            return post;
+        });
+
+        // 作成した記事のIDを返す
+        return NextResponse.json<CreatePostResponse>(
+            { id: data.id },
+            { status: 200 }
+        );
+
+    } catch (error) {
+        return handleApiError(error);
     }
-}
+};

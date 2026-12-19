@@ -2,9 +2,14 @@
 
 import { useState, type SubmitEvent } from "react";
 import PostForm from "../_components/PostForm";
-import type { Category } from "../_components/CategoriesSelect";
+import type { Category } from "@/app/_types/Category";
 // 新規記事作成後、編集ページに遷移のため
 import { useRouter } from "next/navigation";
+// 記事作成APIのリクエスト型・レスポンス型
+import type {
+    CreatePostRequestBody,
+    CreatePostResponse,
+} from "../../../_types/Post";
 
 export default function AdminPostNewPage() {
 
@@ -44,7 +49,8 @@ export default function AdminPostNewPage() {
         try {
 
             // APIに送信するデータを作成する
-            const requestBody = {
+            // APIが要求するデータ構造と一致しているか確認する
+            const requestBody: CreatePostRequestBody = {
                 title,
                 content,
                 thumbnailUrl,
@@ -71,7 +77,8 @@ export default function AdminPostNewPage() {
             console.log("記事の作成に成功しました", res.status);
 
             // APIのレスポンスから作成した記事のIDを取得する
-            const { id } = await res.json();
+            // 共通のレスポンス型を指定して、記事IDを取り出す
+            const { id }: CreatePostResponse = await res.json();
 
             // 作成した記事の編集ページに遷移する
             router.push(`/admin/posts/${id}`);

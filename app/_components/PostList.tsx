@@ -3,27 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+// 共通の記事型・一覧レスポンス型
+import type { Post, PostIndexResponse } from "../_types/Post";
 
-// 自作APIから取得する記事1件の型
-type Post = {
-  id: number;
-  title: string;
-  content: string;
-  thumbnailUrl: string;
-  createdAt: string;
-  postCategories: {
-    id: number;
-    category: {
-      id: number;
-      name: string;
-    };
-  }[];
-};
-
-// 記事一覧APIのレスポンス全体の型
-type PostIndexResponse = {
-  posts: Post[];
-};
 
 export default function PostList() {
 

@@ -1,10 +1,11 @@
 "use client";
+// カテゴリー選択コンポーネントを読み込む
+import CategoriesSelect from "./CategoriesSelect";
 
+// 共通のカテゴリー型を読み込む
+import type { Category } from "@/app/_types/Category";
 // フォーム送信イベントの型を読み込む
 import type { SubmitEvent } from "react";
-
-// カテゴリー選択コンポーネントと型を読み込む
-import CategoriesSelect, { type Category } from "./CategoriesSelect";
 
 
 type Props = {

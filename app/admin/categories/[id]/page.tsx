@@ -3,14 +3,12 @@
 import { useState, useEffect, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import CategoryForm from "../_components/CategoryForm";
+// カテゴリー詳細レスポンス型・更新リクエスト型
+import type {
+    CategoryShowResponse,
+    UpdateCategoryRequestBody,
+} from "@/app/_types/Category";
 
-// カテゴリー詳細APIのレスポンスの型
-type CategoryShowResponse = {
-    category: {
-        id: number;
-        name: string;
-    };
-};
 
 export default function AdminCategoryEditPage() {
 
@@ -54,7 +52,9 @@ export default function AdminCategoryEditPage() {
 
                 const data: CategoryShowResponse = await res.json();
 
-                // 取得したカテゴリー名をstateに保存する
+                // 通信が中止されていた場合は処理を終了する
+                if (controller.signal.aborted) return;
+
                 setName(data.category.name);
 
             } catch (error) {
@@ -95,8 +95,8 @@ export default function AdminCategoryEditPage() {
 
         try {
 
-            // APIに送信するデータを作成する
-            const requestBody = {
+            // 共通型に合わせて送信データを作成する
+            const requestBody: UpdateCategoryRequestBody = {
                 name
             };
 

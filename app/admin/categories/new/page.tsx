@@ -3,6 +3,12 @@
 import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import CategoryForm from "../_components/CategoryForm";
+// カテゴリー作成APIのリクエスト型・レスポンス型
+import type {
+    CreateCategoryRequestBody,
+    CreateCategoryResponse,
+} from "@/app/_types/Category";
+
 
 export default function AdminCategoryNewPage() {
 
@@ -30,8 +36,8 @@ export default function AdminCategoryNewPage() {
 
         try {
 
-            // APIに送信するデータを作成する
-            const requestBody = {
+            // 共通型に合わせて送信データを作成する
+            const requestBody: CreateCategoryRequestBody = {
                 name
             };
 
@@ -50,7 +56,7 @@ export default function AdminCategoryNewPage() {
             }
 
             // 作成したカテゴリーのIDを取得する
-            const { id } = await res.json();
+            const { id }: CreateCategoryResponse = await res.json();
 
             // 作成成功を通知する
             alert("カテゴリーを作成しました");

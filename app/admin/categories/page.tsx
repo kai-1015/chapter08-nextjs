@@ -2,17 +2,12 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+// 共通のカテゴリー型・一覧レスポンス型
+import type {
+    Category,
+    CategoryIndexResponse,
+} from "@/app/_types/Category";
 
-// カテゴリー1件の型
-type Category = {
-    id: number;
-    name: string;
-};
-
-// カテゴリー一覧APIのレスポンスの型
-type CategoryIndexResponse = {
-    categories: Category[];
-};
 
 export default function AdminCategoryPage() {
 
@@ -40,8 +35,10 @@ export default function AdminCategoryPage() {
 
                 const data: CategoryIndexResponse = await res.json();
 
-                // 取得したカテゴリー一覧をstateに保存する
-                setCategories(data.categories);
+                // 通信が中止されていなければstateを更新する
+                if (!controller.signal.aborted) {
+                    setCategories(data.categories);
+                }
 
             } catch (error) {
 

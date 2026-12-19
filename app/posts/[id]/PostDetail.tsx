@@ -4,26 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
-// 自作APIから取得する記事1件の型
-type Post = {
-    id: number;
-    title: string;
-    content: string;
-    thumbnailUrl: string;
-    createdAt: string;
-    postCategories: {
-        id: number;
-        category: {
-            id: number;
-            name: string;
-        };
-    }[];
-};
-
-// 記事詳細APIのレスポンス全体の型
-type PostShowResponse = {
-    post: Post;
-};
+// 共通の記事型・詳細レスポンス型
+import type { Post, PostShowResponse } from "../../_types/Post";
 
 // 親コンポーネントから受け取るIDの型
 type Props = {

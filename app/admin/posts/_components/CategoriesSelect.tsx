@@ -1,14 +1,11 @@
 "use client";
 import { useState, useEffect } from "react"
 
-export type Category = {
-    id: number;
-    name: string;
-};
-
-export type CategoryIndexResponse = {
-    categories: Category[];
-};
+// 共通のカテゴリー型を読み込む
+import type {
+    Category,
+    CategoryIndexResponse,
+} from "@/app/_types/Category";
 
 type Props = {
     selectedCategories: Category[];
@@ -46,8 +43,11 @@ export default function CategoriesSelect({
                 }
 
                 const data: CategoryIndexResponse = await res.json();
-                //カテゴリーの配列をstateに保存
-                setCategories(data.categories);
+
+                // 通信が中止されていなければstateを更新する
+                if (!controller.signal.aborted) {
+                    setCategories(data.categories);
+                }
 
             } catch (error) {
                 //意図的な通信中止の場合はエラー表示しない

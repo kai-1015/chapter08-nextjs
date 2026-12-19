@@ -3,20 +3,14 @@
 import { useState, useEffect, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PostForm from "../_components/PostForm";
-import type { Category } from "../_components/CategoriesSelect";
+import type { Category } from "@/app/_types/Category";
+// 記事詳細レスポンス型・記事更新リクエスト型
+import type {
+    PostShowResponse,
+    UpdatePostRequestBody,
+} from "../../../_types/Post";
 
-// 記事詳細APIのレスポンスの型
-type PostShowResponse = {
-    post: {
-        id: number;
-        title: string;
-        content: string;
-        thumbnailUrl: string;
-        postCategories: {
-            category: Category;
-        }[];
-    };
-};
+
 
 export default function AdminPostEditPage() {
 
@@ -65,6 +59,9 @@ export default function AdminPostEditPage() {
                 }
 
                 const data: PostShowResponse = await res.json();
+
+                // 通信が中止されていた場合はstateを更新しない
+                if (controller.signal.aborted) return;
 
                 const { post } = data;
 
@@ -120,7 +117,8 @@ export default function AdminPostEditPage() {
         try {
 
             // APIが必要とするデータ形式に変換する
-            const requestBody = {
+            // 共通のリクエスト型に合わせて送信データを作成する
+            const requestBody: UpdatePostRequestBody = {
                 title,
                 content,
                 thumbnailUrl,

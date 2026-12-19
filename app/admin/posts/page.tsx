@@ -1,18 +1,10 @@
 "use client";
-import Link from "next/link"
+
+import Link from "next/link";
 import { useState, useEffect } from "react";
 
-//今回の一覧画面で使用する記事データの型
-type Post = {
-    id: number;
-    title: string;
-    createdAt: string;
-};
-
-// APIから取得するレスポンス全体の型
-type PostIndexResponse = {
-    posts: Post[];
-};
+// 共通の記事型・記事一覧レスポンス型を読み込む
+import type { Post, PostIndexResponse } from "../../_types/Post";
 
 export default function AdminPostPage() {
 
@@ -38,7 +30,10 @@ export default function AdminPostPage() {
 
                 const data: PostIndexResponse = await res.json();
 
-                setPosts(data.posts);
+                // 通信が中止されていなければ記事を保存する
+                if (!controller.signal.aborted) {
+                    setPosts(data.posts);
+                }
 
             } catch (error) {
                 if (controller.signal.aborted) return;

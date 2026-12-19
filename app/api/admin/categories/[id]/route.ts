@@ -1,106 +1,144 @@
-//カテゴリー詳細取得API
 import { prisma } from "@/app/_libs/prisma";
-import { NextResponse, NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-//カテゴリー詳細APIのレスポンスの型
-export type CategoryShowResponse = {
-    category: {
-        id: number,
-        name: string,
-        createdAt: Date,
-        updatedAt: Date
-    }
-}
+// 共通のID検証・入力検証・エラー処理
+import { parseId } from "@/app/_libs/parseId";
+import { categoryRequestSchema } from "@/app/_types/Category";
+import { handleApiError } from "@/app/_libs/apiError";
 
+import type {
+    CategoryShowResponse,
+    UpdateCategoryResponse,
+} from "@/app/_types/Category";
+
+// カテゴリー詳細取得API（GET）
 export const GET = async (
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) => {
-    const { id } = await params
-
     try {
-        //カテゴリー詳細をDBから取得。findUniqueを使うことで、idを元に1件だけ取得することができる。
-        //findManyじゃないのは該当カテゴリーを探すわけではないので注意
-        const category = await prisma.category.findUnique({
-            where: {
-                id: parseInt(id),
-            }
-        })
-        if (!category) {
-            return NextResponse.json({ error: 'カテゴリーが見つかりません' }, { status: 404 })
+        // URLからIDを取得して検証する
+        const { id } = await params;
+        const numericId = parseId(id);
+
+        if (numericId === null) {
+            return NextResponse.json(
+                { message: "IDが不正です" },
+                { status: 400 }
+            );
         }
 
-        return NextResponse.json<CategoryShowResponse>({ category }, { status: 200 })
+        // IDに対応するカテゴリーを取得する
+        const category = await prisma.category.findUnique({
+            where: {
+                id: numericId,
+            },
+        });
+
+        // カテゴリーが存在しない場合
+        if (!category) {
+            return NextResponse.json(
+                { message: "カテゴリーが見つかりません" },
+                { status: 404 }
+            );
+        }
+
+        // 日時を文字列に変換してレスポンスを返す
+        return NextResponse.json<CategoryShowResponse>(
+            {
+                category: {
+                    ...category,
+                    createdAt: category.createdAt.toISOString(),
+                    updatedAt: category.updatedAt.toISOString(),
+                },
+            },
+            { status: 200 }
+        );
+
     } catch (error) {
-        if (error instanceof Error)
-            return NextResponse.json({ message: error.message }, { status: 400 })
+        return handleApiError(error);
     }
-}
+};
 
-//カテゴリー更新APIの実装
-//リクエスト時のbodyの型を定義
-export type UpdateCategoryRequestBody = {
-    name: string
-}
-
+// カテゴリー更新API（PUT）
 export const PUT = async (
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) => {
-
-    // paramsの中にidが入っているので、それを取り出す
-    const { id } = await params
-
     try {
-        //リクエストのbodyを取得
-        const body: UpdateCategoryRequestBody = await request.json()
+        // URLからIDを取得して検証する
+        const { id } = await params;
+        const numericId = parseId(id);
 
-        //bodyの中から取り出す
-        const { name }: UpdateCategoryRequestBody = body
+        if (numericId === null) {
+            return NextResponse.json(
+                { message: "IDが不正です" },
+                { status: 400 }
+            );
+        }
 
-        //カテゴリーをDBに更新
+        // リクエストの入力値を検証する
+        const body: unknown = await request.json();
+        const result = categoryRequestSchema.safeParse(body);
+
+        if (!result.success) {
+            return NextResponse.json(
+                { message: "カテゴリーの入力内容が不正です" },
+                { status: 400 }
+            );
+        }
+
+        // 検証済みのカテゴリー名を取得する
+        const { name } = result.data;
+
+        // IDに対応するカテゴリーを更新する
         const data = await prisma.category.update({
             where: {
-                id: parseInt(id),
+                id: numericId,
             },
             data: {
                 name,
-            }
-        })
+            },
+        });
 
-        //レスポンスを返す。ステータスコードは200：更新成功でもOK
-        return NextResponse.json(
+        return NextResponse.json<UpdateCategoryResponse>(
             { id: data.id },
             { status: 200 }
-        )
-    } catch (error) {
-        if (error instanceof Error)
-            return NextResponse.json({ message: error.message }, { status: 400 })
-    }
-}
+        );
 
-//カテゴリー削除APIの実装
+    } catch (error) {
+        return handleApiError(error);
+    }
+};
+
+// カテゴリー削除API（DELETE）
 export const DELETE = async (
-    request: Request,
+    _request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) => {
-
-    // paramsの中にidが入っているので、それを取り出す
-    const { id } = await params
-
     try {
-        //カテゴリーをDBから削除
+        // URLからIDを取得して検証する
+        const { id } = await params;
+        const numericId = parseId(id);
+
+        if (numericId === null) {
+            return NextResponse.json(
+                { message: "IDが不正です" },
+                { status: 400 }
+            );
+        }
+
+        // IDに対応するカテゴリーを削除する
         await prisma.category.delete({
             where: {
-                id: parseInt(id),
-            }
-        })
+                id: numericId,
+            },
+        });
 
         // 削除成功時はレスポンスボディを返さない
         return new NextResponse(null, { status: 204 });
 
     } catch (error) {
-        if (error instanceof Error)
-            return NextResponse.json({ message: error.message }, { status: 400 })
+        return handleApiError(error);
     }
-}   
+};
