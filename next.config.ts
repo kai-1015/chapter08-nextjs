@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-
   // Tailwind CSSをTurbopackで処理するための設定
   turbopack: {
     rules: {

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -24,12 +23,10 @@ const contactSchema = z.object({
     .refine(
       (value) =>
         value === "" ||
-        z
-          .email({ pattern: z.regexes.html5Email })
-          .safeParse(value).success,
+        z.email({ pattern: z.regexes.html5Email }).safeParse(value).success,
       {
         message: "正しいメールアドレスを入力してください。",
-      }
+      },
     ),
 
   // 本文：空白だけの入力は禁止、500文字以内
@@ -91,7 +88,7 @@ export default function Contact() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(body),
-        }
+        },
       );
 
       // HTTPステータスが成功でなければエラーにする
@@ -104,9 +101,7 @@ export default function Contact() {
       reset();
     } catch {
       // 送信に失敗した場合は入力内容を保持する
-      setSubmitError(
-        "送信中にエラーが発生しました。もう一度お試しください。"
-      );
+      setSubmitError("送信中にエラーが発生しました。もう一度お試しください。");
     }
   };
 
@@ -118,9 +113,7 @@ export default function Contact() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-6 py-8">
-      <h1 className="mb-4 text-2xl font-bold">
-        問い合わせフォーム
-      </h1>
+      <h1 className="mb-4 text-2xl font-bold">問い合わせフォーム</h1>
 
       {/*
         noValidateは付けない。
@@ -134,10 +127,7 @@ export default function Contact() {
       <form onSubmit={handleSubmit(onSubmit)}>
         {/* 名前 */}
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-          <label
-            htmlFor="name"
-            className="shrink-0 sm:w-40 sm:pt-3"
-          >
+          <label htmlFor="name" className="shrink-0 sm:w-40 sm:pt-3">
             お名前
           </label>
 
@@ -163,10 +153,7 @@ export default function Contact() {
 
         {/* メールアドレス */}
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-          <label
-            htmlFor="email"
-            className="shrink-0 sm:w-40 sm:pt-3"
-          >
+          <label htmlFor="email" className="shrink-0 sm:w-40 sm:pt-3">
             メールアドレス
           </label>
 
@@ -194,10 +181,7 @@ export default function Contact() {
 
         {/* 本文 */}
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
-          <label
-            htmlFor="message"
-            className="shrink-0 sm:w-40"
-          >
+          <label htmlFor="message" className="shrink-0 sm:w-40">
             本文
           </label>
 
