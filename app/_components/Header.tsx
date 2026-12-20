@@ -11,9 +11,7 @@ export default function Header() {
         </h1>
 
         <nav aria-label="メインナビゲーション">
-          <Link href="/contacts">
-            お問い合わせ
-          </Link>
+          <Link href="/contacts">お問い合わせ</Link>
         </nav>
       </div>
     </header>

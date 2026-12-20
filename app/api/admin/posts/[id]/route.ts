@@ -10,170 +10,151 @@ import type { PostShowResponse } from "@/app/_types/Post";
 
 // 記事詳細取得API（GET）
 export const GET = async (
-    _request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
 ) => {
-    try {
-        // URLからIDを取得して検証する
-        const { id } = await params;
-        const numericId = parseId(id);
+  try {
+    // URLからIDを取得して検証する
+    const { id } = await params;
+    const numericId = parseId(id);
 
-        if (numericId === null) {
-            return NextResponse.json(
-                { message: "IDが不正です" },
-                { status: 400 }
-            );
-        }
-
-        // IDに対応する記事を取得する
-        const post = await prisma.post.findUnique({
-            where: {
-                id: numericId,
-            },
-            include: {
-                postCategories: {
-                    include: {
-                        category: {
-                            select: {
-                                id: true,
-                                name: true,
-                            },
-                        },
-                    },
-                },
-            },
-        });
-
-        // 記事が存在しない場合
-        if (!post) {
-            return NextResponse.json(
-                { message: "記事が見つかりません" },
-                { status: 404 }
-            );
-        }
-
-        // 日時を文字列に変換してレスポンスを返す
-        return NextResponse.json<PostShowResponse>(
-            {
-                post: {
-                    ...post,
-                    createdAt: post.createdAt.toISOString(),
-                    updatedAt: post.updatedAt.toISOString(),
-                },
-            },
-            { status: 200 }
-        );
-
-    } catch (error) {
-        return handleApiError(error);
+    if (numericId === null) {
+      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
     }
+
+    // IDに対応する記事を取得する
+    const post = await prisma.post.findUnique({
+      where: {
+        id: numericId,
+      },
+      include: {
+        postCategories: {
+          include: {
+            category: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // 記事が存在しない場合
+    if (!post) {
+      return NextResponse.json(
+        { message: "記事が見つかりません" },
+        { status: 404 },
+      );
+    }
+
+    // 日時を文字列に変換してレスポンスを返す
+    return NextResponse.json<PostShowResponse>(
+      {
+        post: {
+          ...post,
+          createdAt: post.createdAt.toISOString(),
+          updatedAt: post.updatedAt.toISOString(),
+        },
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    return handleApiError(error);
+  }
 };
 
 // 記事更新API（PUT）
 export const PUT = async (
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) => {
-    try {
-        // URLからIDを取得して検証する
-        const { id } = await params;
-        const numericId = parseId(id);
+  try {
+    // URLからIDを取得して検証する
+    const { id } = await params;
+    const numericId = parseId(id);
 
-        if (numericId === null) {
-            return NextResponse.json(
-                { message: "IDが不正です" },
-                { status: 400 }
-            );
-        }
-
-        // リクエストの入力値を検証する
-        const body: unknown = await request.json();
-        const result = postRequestSchema.safeParse(body);
-
-        if (!result.success) {
-            return NextResponse.json(
-                { message: "記事の入力内容が不正です" },
-                { status: 400 }
-            );
-        }
-
-        // 検証済みのデータを取り出す
-        const { title, content, categories, thumbnailUrl } = result.data;
-
-        // 複数のDB操作をトランザクションにまとめる
-        await prisma.$transaction(async (tx) => {
-
-            // ① 記事を更新する
-            const post = await tx.post.update({
-                where: {
-                    id: numericId,
-                },
-                data: {
-                    title,
-                    content,
-                    thumbnailUrl,
-                },
-            });
-
-            // ② 既存のカテゴリーとの紐付けを削除する
-            await tx.postCategory.deleteMany({
-                where: {
-                    postId: post.id,
-                },
-            });
-
-            // ③ 新しいカテゴリーとの紐付けを登録する
-            for (const category of categories) {
-                await tx.postCategory.create({
-                    data: {
-                        postId: post.id,
-                        categoryId: category.id,
-                    },
-                });
-            }
-        });
-
-        // すべてのDB操作が成功した場合
-        return NextResponse.json(
-            { message: "OK" },
-            { status: 200 }
-        );
-
-    } catch (error) {
-        return handleApiError(error);
+    if (numericId === null) {
+      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
     }
+
+    // リクエストの入力値を検証する
+    const body: unknown = await request.json();
+    const result = postRequestSchema.safeParse(body);
+
+    if (!result.success) {
+      return NextResponse.json(
+        { message: "記事の入力内容が不正です" },
+        { status: 400 },
+      );
+    }
+
+    // 検証済みのデータを取り出す
+    const { title, content, categories, thumbnailUrl } = result.data;
+
+    // 複数のDB操作をトランザクションにまとめる
+    await prisma.$transaction(async (tx) => {
+      // ① 記事を更新する
+      const post = await tx.post.update({
+        where: {
+          id: numericId,
+        },
+        data: {
+          title,
+          content,
+          thumbnailUrl,
+        },
+      });
+
+      // ② 既存のカテゴリーとの紐付けを削除する
+      await tx.postCategory.deleteMany({
+        where: {
+          postId: post.id,
+        },
+      });
+
+      // ③ 新しいカテゴリーとの紐付けを登録する
+      for (const category of categories) {
+        await tx.postCategory.create({
+          data: {
+            postId: post.id,
+            categoryId: category.id,
+          },
+        });
+      }
+    });
+
+    // すべてのDB操作が成功した場合
+    return NextResponse.json({ message: "OK" }, { status: 200 });
+  } catch (error) {
+    return handleApiError(error);
+  }
 };
 
 // 記事削除API（DELETE）
 export const DELETE = async (
-    _request: Request,
-    { params }: { params: Promise<{ id: string }> }
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) => {
-    try {
-        // URLからIDを取得して検証する
-        const { id } = await params;
-        const numericId = parseId(id);
+  try {
+    // URLからIDを取得して検証する
+    const { id } = await params;
+    const numericId = parseId(id);
 
-        if (numericId === null) {
-            return NextResponse.json(
-                { message: "IDが不正です" },
-                { status: 400 }
-            );
-        }
-
-        // IDに対応する記事を削除する
-        await prisma.post.delete({
-            where: {
-                id: numericId,
-            },
-        });
-
-        return NextResponse.json(
-            { message: "OK" },
-            { status: 200 }
-        );
-
-    } catch (error) {
-        return handleApiError(error);
+    if (numericId === null) {
+      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
     }
+
+    // IDに対応する記事を削除する
+    await prisma.post.delete({
+      where: {
+        id: numericId,
+      },
+    });
+
+    return NextResponse.json({ message: "OK" }, { status: 200 });
+  } catch (error) {
+    return handleApiError(error);
+  }
 };
