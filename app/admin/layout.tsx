@@ -1,14 +1,43 @@
-import Sidebar from "@/app/_components/Sidebar";
-import { ReactNode } from "react";
+'use client'
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useRouteGuard } from './_hooks/useRouteGuard'
+
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  useRouteGuard()
+
+  const pathname = usePathname()
+  const isSelected = (href: string) => {
+    return pathname.includes(href)
+  }
+
   return (
-    //サイドバーとページ本体を横並びにする
-    <div className="flex min-h-screen">
-      {/*  サイドバーを表示する */}
-      <Sidebar />
-      {/*  ページ本体を表示する flex-1：sidebar残りの横幅をすべて使う */}
-      <main className="flex-1 p-6">{children}</main>
-    </div>
-  );
+    <>
+      {/* サイドバー */}
+      <aside className="fixed bg-gray-100 w-70 left-0 bottom-0 top-18">
+        <Link
+          href="/admin/posts"
+          className={`p-4 block hover:bg-blue-100 ${isSelected('/admin/posts') && 'bg-blue-100'
+            }`}
+        >
+          記事一覧
+        </Link>
+        <Link
+          href="/admin/categories"
+          className={`p-4 block hover:bg-blue-100 ${isSelected('/admin/categories') && 'bg-blue-100'
+            }`}
+        >
+          カテゴリー一覧
+        </Link>
+      </aside>
+
+      {/* メインエリア */}
+      <div className="ml-70 p-4">{children}</div>
+    </>
+  )
 }

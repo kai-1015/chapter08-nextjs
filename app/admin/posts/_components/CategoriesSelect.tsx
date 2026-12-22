@@ -1,5 +1,7 @@
 "use client";
+
 import { useState, useEffect } from "react";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
 // 共通のカテゴリー型を読み込む
 import type { Category, CategoryIndexResponse } from "@/app/_types/Category";
@@ -15,19 +17,31 @@ export default function CategoriesSelect({
   setSelectedCategories,
   disabled,
 }: Props) {
-  //カテゴリー一覧を管理する
+  // アクセストークンを取得する【追加】
+  const { token } = useSupabaseSession();
+
+  // カテゴリー一覧を管理する
   const [categories, setCategories] = useState<Category[]>([]);
-  //エラーメッセージを管理する
+
+  // エラーメッセージを管理する
   const [error, setError] = useState("");
-  //読み込み状況を管理する
+
+  // 読み込み状況を管理する
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    // トークンが取得できるまでAPIを呼び出さない【追加】
+    if (!token) return;
+
     const controller = new AbortController();
 
     const fetchCategories = async () => {
       try {
         const res = await fetch("/api/admin/categories", {
+          // 認証用トークンを送信する【追加】
+          headers: {
+            Authorization: token,
+          },
           signal: controller.signal,
         });
 
@@ -40,9 +54,10 @@ export default function CategoriesSelect({
         // 通信が中止されていなければstateを更新する
         if (!controller.signal.aborted) {
           setCategories(data.categories);
+          setError("");
         }
       } catch (error) {
-        //意図的な通信中止の場合はエラー表示しない
+        // 意図的な通信中止の場合はエラー表示しない
         if (controller.signal.aborted) return;
 
         setError(
@@ -51,7 +66,7 @@ export default function CategoriesSelect({
             : "予期しないエラーが発生しました",
         );
       } finally {
-        //通信が中止されていなければ読込を終了
+        // 通信が中止されていなければ読込を終了する
         if (!controller.signal.aborted) {
           setIsLoading(false);
         }
@@ -61,7 +76,7 @@ export default function CategoriesSelect({
     fetchCategories();
 
     return () => controller.abort();
-  }, []);
+  }, [token]); // トークン取得時・更新時に処理を実行する【変更】
 
   const toggleCategory = (category: Category) => {
     // ① some()で選択済みか確認する
@@ -94,7 +109,7 @@ export default function CategoriesSelect({
       {/* ③ mapを使ってカテゴリーをボタンとして表示 */}
       <div className="flex flex-wrap gap-2">
         {categories.map((category) => {
-          //選択済みのカテゴリーかどうかを判定する
+          // 選択済みのカテゴリーかどうかを判定する
           const isSelected = selectedCategories.some(
             (selectCategory) => category.id === selectCategory.id,
           );
@@ -103,13 +118,12 @@ export default function CategoriesSelect({
             <button
               key={category.id}
               type="button"
-              disabled={disabled}
+              disabled={disabled || !token}
               onClick={() => toggleCategory(category)}
-              className={`rounded-full border px-3 py-1 text-sm ${
-                isSelected
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "bg-white text-gray-700 border-gray-300"
-              }`}
+              className={`rounded-full border px-3 py-1 text-sm ${isSelected
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-700 border-gray-300"
+                }`}
             >
               {category.name}
             </button>

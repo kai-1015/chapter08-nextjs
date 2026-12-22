@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
+// Supabase Storageを利用するために読み込む【追加①】
+import { supabase } from "@/app/_libs/supabase";
+
 // 共通の記事型・詳細レスポンス型
 import type { Post, PostShowResponse } from "../../_types/Post";
 
@@ -79,12 +82,17 @@ export default function PostDetail({ id }: Props) {
     return <p>記事が見つかりませんでした。</p>;
   }
 
+  // 画像キーからStorageの公開URLを生成する【追加②】
+  const { data } = supabase.storage
+    .from("post_thumbnail")
+    .getPublicUrl(post.thumbnailImageKey);
+
   return (
     <main className="container mx-auto px-4 py-8">
       <article>
-        {/* 自作APIのサムネイルURLを使用する */}
+        {/* Storageの公開URLを使用して画像を表示する【変更③】 */}
         <Image
-          src={post.thumbnailUrl}
+          src={data.publicUrl}
           alt={post.title}
           width={800}
           height={400}

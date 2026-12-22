@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+
+// Supabase Storageを利用するために読み込む【追加】
+import { supabase } from "@/app/_libs/supabase";
+
 // 共通の記事型・一覧レスポンス型
 import type { Post, PostIndexResponse } from "../_types/Post";
 
@@ -72,47 +76,54 @@ export default function PostList() {
       <h1 className="mb-6 text-2xl font-bold">記事一覧</h1>
 
       <div className="flex flex-col">
-        {posts.map((post) => (
-          <Link
-            key={post.id}
-            href={`/posts/${post.id}`}
-            className="flex flex-col sm:flex-row gap-4 border-b border-gray-200 py-4"
-          >
-            {/* 自作APIのサムネイルURLを使用する */}
-            <Image
-              src={post.thumbnailUrl}
-              alt={post.title}
-              width={208}
-              height={140}
-              className="w-full sm:w-52 h-auto object-contain shrink-0 self-start"
-            />
+        {posts.map((post) => {
+          // 画像キーからStorageの公開URLを生成する【追加】
+          const { data } = supabase.storage
+            .from("post_thumbnail")
+            .getPublicUrl(post.thumbnailImageKey);
 
-            <div className="flex-1 min-w-0">
-              {/* 日付・カテゴリー */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm text-gray-500">
-                  {new Date(post.createdAt).toLocaleDateString("ja-JP")}
-                </span>
+          return (
+            <Link
+              key={post.id}
+              href={`/posts/${post.id}`}
+              className="flex flex-col sm:flex-row gap-4 border-b border-gray-200 py-4"
+            >
+              {/* Storageの公開URLを使用して画像を表示する【変更】 */}
+              <Image
+                src={data.publicUrl}
+                alt={post.title}
+                width={208}
+                height={140}
+                className="w-full sm:w-52 h-auto object-contain shrink-0 self-start"
+              />
 
-                {/* 中間テーブルからカテゴリー名を取得する */}
-                {post.postCategories.map((postCategory) => (
-                  <span
-                    key={postCategory.id}
-                    className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
-                  >
-                    {postCategory.category.name}
+              <div className="flex-1 min-w-0">
+                {/* 日付・カテゴリー */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm text-gray-500">
+                    {new Date(post.createdAt).toLocaleDateString("ja-JP")}
                   </span>
-                ))}
+
+                  {/* 中間テーブルからカテゴリー名を取得する */}
+                  {post.postCategories.map((postCategory) => (
+                    <span
+                      key={postCategory.id}
+                      className="rounded-full bg-gray-200 px-3 py-1 text-sm text-gray-800"
+                    >
+                      {postCategory.category.name}
+                    </span>
+                  ))}
+                </div>
+
+                {/* タイトル */}
+                <h2 className="text-xl font-bold">{post.title}</h2>
+
+                {/* 記事本文を安全にテキストとして表示する */}
+                <div className="text-gray-700 line-clamp-2">{post.content}</div>
               </div>
-
-              {/* タイトル */}
-              <h2 className="text-xl font-bold">{post.title}</h2>
-
-              {/* 記事本文を安全にテキストとして表示する */}
-              <div className="text-gray-700 line-clamp-2">{post.content}</div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </main>
   );

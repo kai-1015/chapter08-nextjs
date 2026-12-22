@@ -1,19 +1,47 @@
-//Next.js独自のLinkコンポーネントを設定
-import Link from "next/link";
+'use client'
+
+import Link from 'next/link'
+import React from 'react'
+import { useSupabaseSession } from '../_hooks/useSupabaseSession'
+import { supabase } from '../_libs/supabase'
+import { useRouter } from 'next/navigation'
 
 export default function Header() {
-  return (
-    <header className="bg-gray-700 text-white">
-      <div className="flex flex-row items-center justify-between px-6 py-4">
-        <h1 className="font-bold">
-          {/* Link to=ではなく下記をつかう */}
-          <Link href="/">BLOG</Link>
-        </h1>
+  const router = useRouter();
 
-        <nav aria-label="メインナビゲーション">
-          <Link href="/contacts">お問い合わせ</Link>
-        </nav>
-      </div>
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    await router.replace('/')
+  }
+
+  const { session, isLoading } = useSupabaseSession()
+
+  return (
+    <header className="bg-gray-800 text-white p-6 font-bold flex justify-between items-center">
+      <Link href="/" className="header-link">
+        Blog
+      </Link>
+      {!isLoading && (
+        <div className="flex items-center gap-4">
+          {session ? (
+            <>
+              <Link href="/admin" className="header-link">
+                管理画面
+              </Link>
+              <button onClick={handleLogout}>ログアウト</button>
+            </>
+          ) : (
+            <>
+              <Link href="/contact" className="header-link">
+                お問い合わせ
+              </Link>
+              <Link href="/sign_in" className="header-link">
+                ログイン
+              </Link>
+            </>
+          )}
+        </div>
+      )}
     </header>
-  );
+  )
 }

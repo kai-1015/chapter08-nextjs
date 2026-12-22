@@ -2,16 +2,24 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
 // 共通の記事型・記事一覧レスポンス型を読み込む
 import type { Post, PostIndexResponse } from "../../_types/Post";
 
 export default function AdminPostPage() {
+  // アクセストークンを取得する【追加】
+  const { token } = useSupabaseSession();
+
+  // 記事一覧・エラー・読み込み状態を管理する
   const [posts, setPosts] = useState<Post[]>([]);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    // トークンが取得できるまでAPIを呼び出さない【追加】
+    if (!token) return;
+
     // 中止用のコントローラーを作る
     const controller = new AbortController();
 
@@ -19,6 +27,10 @@ export default function AdminPostPage() {
     const fetchPosts = async () => {
       try {
         const res = await fetch("/api/admin/posts", {
+          // 認証用トークンを送信する【追加】
+          headers: {
+            Authorization: token,
+          },
           signal: controller.signal,
         });
 
@@ -31,8 +43,10 @@ export default function AdminPostPage() {
         // 通信が中止されていなければ記事を保存する
         if (!controller.signal.aborted) {
           setPosts(data.posts);
+          setError("");
         }
       } catch (error) {
+        // 意図的な通信中止の場合は処理を終了する
         if (controller.signal.aborted) return;
 
         setError(
@@ -50,9 +64,9 @@ export default function AdminPostPage() {
     // 関数の起動
     fetchPosts();
 
-    //ページを離れたときに通信を中止する：クリーンアップ関数
+    // ページを離れたときやトークン変更時に通信を中止する
     return () => controller.abort();
-  }, []);
+  }, [token]); // トークン取得時・更新時に処理を実行する【変更】
 
   return (
     <div>

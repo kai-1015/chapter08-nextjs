@@ -1,5 +1,6 @@
 import { prisma } from "@/app/_libs/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { supabase } from "@/app/_libs/supabase";
 
 // 共通のID検証・入力検証・エラー処理
 import { parseId } from "@/app/_libs/parseId";
@@ -13,16 +14,41 @@ import type {
 
 // カテゴリー詳細取得API（GET）
 export const GET = async (
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // IDに対応するカテゴリーを取得する
@@ -62,12 +88,37 @@ export const PUT = async (
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // リクエストの入力値を検証する
@@ -105,16 +156,41 @@ export const PUT = async (
 
 // カテゴリー削除API（DELETE）
 export const DELETE = async (
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // IDに対応するカテゴリーを削除する

@@ -1,17 +1,23 @@
 "use client";
+
+// ReactのHook・イベント型を読み込む
+import { useState, type ChangeEvent, type SubmitEvent } from "react";
+
+// Supabaseと固有ID生成ライブラリを読み込む【追加】
+import { supabase } from "@/app/_libs/supabase";
+import { v4 as uuidv4 } from "uuid";
+
 // カテゴリー選択コンポーネントを読み込む
 import CategoriesSelect from "./CategoriesSelect";
 
 // 共通のカテゴリー型を読み込む
 import type { Category } from "@/app/_types/Category";
-// フォーム送信イベントの型を読み込む
-import type { SubmitEvent } from "react";
 
 type Props = {
-  // 新規作成か編集かを判定する |:ユニオン型で、「または」を意味する
+  // 新規作成か編集かを判定する
   mode: "new" | "edit";
 
-  // タイトルと更新関数 void:戻り値がない
+  // タイトルと更新関数
   title: string;
   setTitle: (title: string) => void;
 
@@ -19,9 +25,9 @@ type Props = {
   content: string;
   setContent: (content: string) => void;
 
-  // サムネイルURLと更新関数
-  thumbnailUrl: string;
-  setThumbnailUrl: (thumbnailUrl: string) => void;
+  // サムネイル画像キーと更新関数【変更】
+  thumbnailImageKey: string;
+  setThumbnailImageKey: (thumbnailImageKey: string) => void;
 
   // 選択済みカテゴリーと更新関数
   selectedCategories: Category[];
@@ -30,7 +36,7 @@ type Props = {
   // フォーム送信処理
   onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
 
-  // 記事削除処理（省略可能）　？：オプショナルプロパティで省略かのであることを示す
+  // 記事削除処理（省略可能）
   onDelete?: () => void;
 
   // 操作の可否
@@ -43,16 +49,83 @@ export default function PostForm({
   setTitle,
   content,
   setContent,
-  thumbnailUrl,
-  setThumbnailUrl,
+  thumbnailImageKey,
+  setThumbnailImageKey,
   selectedCategories,
   setSelectedCategories,
   onSubmit,
   onDelete,
   disabled,
 }: Props) {
+  // 画像のアップロード状況を管理する【追加】
+  const [isUploading, setIsUploading] = useState(false);
+
+  // 送信中または画像アップロード中の場合は操作を制限する
+  const isDisabled = disabled || isUploading;
+
+  // 画像アップロード処理【追加】
+  const handleImageChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ): Promise<void> => {
+    // 操作中の場合は処理を終了する
+    if (isDisabled) return;
+
+    // ファイルが選択されていない場合は処理を終了する
+    if (!event.target.files || event.target.files.length === 0) {
+      return;
+    }
+
+    // 選択された画像を取得する
+    const file = event.target.files[0];
+
+    // ファイルの保存先を指定する
+    const filePath = `private/${uuidv4()}`;
+
+    // アップロード開始
+    setIsUploading(true);
+
+    try {
+      // Supabase Storageに画像をアップロードする
+      const { data, error } = await supabase.storage
+        .from("post_thumbnail")
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+        });
+
+      // アップロードに失敗した場合
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      // アップロードされた画像のキーを親コンポーネントに保存する
+      setThumbnailImageKey(data.path);
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "画像のアップロードに失敗しました",
+      );
+    } finally {
+      // 成功・失敗にかかわらずアップロード状態を終了する
+      setIsUploading(false);
+    }
+  };
+
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form
+      onSubmit={(e) => {
+        // アップロード中や画像キーがない場合は送信を防止する
+        if (isDisabled || !thumbnailImageKey) {
+          e.preventDefault();
+          return;
+        }
+
+        onSubmit(e);
+      }}
+      className="space-y-6"
+    >
       {/* タイトル入力欄 */}
       <div>
         <label htmlFor="title">タイトル</label>
@@ -62,7 +135,7 @@ export default function PostForm({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          disabled={disabled}
+          disabled={isDisabled}
           className="w-full rounded border p-2"
         />
       </div>
@@ -75,24 +148,27 @@ export default function PostForm({
           id="content"
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          disabled={disabled}
+          disabled={isDisabled}
           rows={3}
           className="w-full rounded border p-2"
         />
       </div>
 
-      {/* サムネイルURL入力欄 */}
+      {/* サムネイル画像選択欄【変更】 */}
       <div>
-        <label htmlFor="thumbnailUrl">サムネイル</label>
+        <label htmlFor="thumbnailImageKey">サムネイル</label>
 
         <input
-          id="thumbnailUrl"
-          value={thumbnailUrl}
-          type="text"
-          onChange={(e) => setThumbnailUrl(e.target.value)}
-          disabled={disabled}
+          id="thumbnailImageKey"
+          type="file"
+          accept="image/*"
+          onChange={handleImageChange}
+          disabled={isDisabled}
           className="w-full rounded border p-2"
         />
+
+        {/* アップロード中の表示 */}
+        {isUploading && <p>画像をアップロード中...</p>}
       </div>
 
       {/* 作成済みのカテゴリー選択コンポーネント */}
@@ -102,18 +178,17 @@ export default function PostForm({
         <CategoriesSelect
           selectedCategories={selectedCategories}
           setSelectedCategories={setSelectedCategories}
-          disabled={disabled}
+          disabled={isDisabled}
         />
       </div>
 
       {/* 作成・更新・削除ボタン */}
       <div className="flex gap-4">
         {/* modeに応じてボタンの文字を切り替える */}
-        {/* 最初に定義したユニオン型(作成・更新)ボタンは三項演算子で文字を切り替える。 */}
         <button
           type="submit"
-          disabled={disabled}
-          className="rounded bg-indigo-600 px-4 py-2 text-white"
+          disabled={isDisabled || !thumbnailImageKey}
+          className="rounded bg-indigo-600 px-4 py-2 text-white disabled:opacity-50"
         >
           {mode === "new" ? "作成" : "更新"}
         </button>
@@ -123,8 +198,8 @@ export default function PostForm({
           <button
             type="button"
             onClick={onDelete}
-            disabled={disabled}
-            className="rounded bg-red-600 px-4 py-2 text-white"
+            disabled={isDisabled}
+            className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-50"
           >
             削除
           </button>
