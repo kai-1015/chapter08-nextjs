@@ -1,5 +1,6 @@
 import { prisma } from "@/app/_libs/prisma";
 import { NextResponse } from "next/server";
+import { supabase } from "@/app/_libs/supabase";
 
 // 共通のバリデーションとエラー処理
 import { categoryRequestSchema } from "@/app/_types/Category";
@@ -11,8 +12,30 @@ import type {
 } from "@/app/_types/Category";
 
 // カテゴリー一覧取得API（GET）
-export const GET = async () => {
+export const GET = async (request: Request) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // カテゴリー一覧をDBから取得する
     const categories = await prisma.category.findMany({
       orderBy: {
@@ -39,6 +62,28 @@ export const GET = async () => {
 // カテゴリー新規作成API（POST）
 export const POST = async (request: Request) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // リクエストの入力値を検証する
     const body: unknown = await request.json();
     const result = categoryRequestSchema.safeParse(body);

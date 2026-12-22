@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect, type SubmitEvent } from "react";
+import { useState, useEffect, useRef, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PostForm from "../_components/PostForm";
 import type { Category } from "@/app/_types/Category";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+
 // 記事詳細レスポンス型・記事更新リクエスト型
 import type {
   PostShowResponse,
@@ -17,10 +19,18 @@ export default function AdminPostEditPage() {
   // 削除成功後の画面遷移に使用する
   const router = useRouter();
 
+  // アクセストークンを取得する
+  const { token } = useSupabaseSession();
+
+  // 取得済みの記事IDを保持する
+  const loadedPostId = useRef<string | null>(null);
+
   // 記事の入力値を管理する
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
+
+  // サムネイル画像キーを管理する【変更①】
+  const [thumbnailImageKey, setThumbnailImageKey] = useState("");
 
   // 選択済みカテゴリーを管理する
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
@@ -35,6 +45,17 @@ export default function AdminPostEditPage() {
 
   // 記事情報の取得処理（GET）
   useEffect(() => {
+    // トークンが取得できるまでAPIを呼び出さない
+    if (!token) {
+      loadedPostId.current = null;
+      return;
+    }
+
+    // 取得済みの記事を再取得して入力内容を上書きしない
+    if (loadedPostId.current === id) return;
+
+    loadedPostId.current = null;
+
     const controller = new AbortController();
 
     const fetchPost = async () => {
@@ -43,6 +64,10 @@ export default function AdminPostEditPage() {
 
       try {
         const res = await fetch(`/api/admin/posts/${id}`, {
+          // 認証用トークンを送信する
+          headers: {
+            Authorization: token,
+          },
           signal: controller.signal,
         });
 
@@ -60,12 +85,17 @@ export default function AdminPostEditPage() {
         // 取得した記事情報をstateに保存する
         setTitle(post.title);
         setContent(post.content);
-        setThumbnailUrl(post.thumbnailUrl);
+
+        // DBから取得した画像キーをstateに保存する【変更②】
+        setThumbnailImageKey(post.thumbnailImageKey);
 
         // 中間テーブルからカテゴリー情報を抽出する
         setSelectedCategories(
           post.postCategories.map((postCategory) => postCategory.category),
         );
+
+        // 記事の取得が完了したことを記録する
+        loadedPostId.current = id;
       } catch (error) {
         if (controller.signal.aborted) return;
 
@@ -84,7 +114,7 @@ export default function AdminPostEditPage() {
     fetchPost();
 
     return () => controller.abort();
-  }, [id]);
+  }, [id, token]);
 
   // 記事の更新処理（PUT）
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -94,17 +124,23 @@ export default function AdminPostEditPage() {
     // 二重送信を防止する
     if (isSubmitting) return;
 
+    // トークンが存在しない場合は処理を中断する
+    if (!token) {
+      setSubmitError("ログイン情報を確認できません");
+      return;
+    }
+
     // 送信開始・エラーの初期化
     setIsSubmitting(true);
     setSubmitError("");
 
     try {
-      // APIが必要とするデータ形式に変換する
       // 共通のリクエスト型に合わせて送信データを作成する
       const requestBody: UpdatePostRequestBody = {
         title,
         content,
-        thumbnailUrl,
+        // 画像URLではなく画像キーを送信する【変更③】
+        thumbnailImageKey,
         categories: selectedCategories.map((category) => ({ id: category.id })),
       };
 
@@ -113,6 +149,8 @@ export default function AdminPostEditPage() {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
+          // 認証用トークンを送信する
+          Authorization: token,
         },
         body: JSON.stringify(requestBody),
       });
@@ -141,6 +179,12 @@ export default function AdminPostEditPage() {
     // 二重送信を防止する
     if (isSubmitting) return;
 
+    // トークンが存在しない場合は処理を中断する
+    if (!token) {
+      setSubmitError("ログイン情報を確認できません");
+      return;
+    }
+
     // 削除確認：キャンセルされた場合は処理を終了する
     if (!confirm("本当に記事を削除しますか？")) return;
 
@@ -152,6 +196,10 @@ export default function AdminPostEditPage() {
       // 記事削除APIにDELETEリクエストを送信する
       const res = await fetch(`/api/admin/posts/${id}`, {
         method: "DELETE",
+        // 認証用トークンを送信する
+        headers: {
+          Authorization: token,
+        },
       });
 
       // 削除に失敗した場合
@@ -174,7 +222,7 @@ export default function AdminPostEditPage() {
   };
 
   // 読み込み中の表示
-  if (isLoading) return <p>読み込み中...</p>;
+  if (isLoading || !token) return <p>読み込み中...</p>;
 
   // 記事取得時のエラー表示
   if (error) return <p className="text-red-500">{error}</p>;
@@ -193,13 +241,14 @@ export default function AdminPostEditPage() {
         setTitle={setTitle}
         content={content}
         setContent={setContent}
-        thumbnailUrl={thumbnailUrl}
-        setThumbnailUrl={setThumbnailUrl}
+        // 画像キーと更新関数を渡す【変更④】
+        thumbnailImageKey={thumbnailImageKey}
+        setThumbnailImageKey={setThumbnailImageKey}
         selectedCategories={selectedCategories}
         setSelectedCategories={setSelectedCategories}
         onSubmit={handleSubmit}
         onDelete={handleDelete}
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
       />
     </div>
   );

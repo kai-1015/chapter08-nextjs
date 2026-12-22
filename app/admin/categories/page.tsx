@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+
 // 共通のカテゴリー型・一覧レスポンス型
 import type { Category, CategoryIndexResponse } from "@/app/_types/Category";
 
 export default function AdminCategoryPage() {
+  // アクセストークンを取得する【追加】
+  const { token } = useSupabaseSession();
+
   // カテゴリー一覧・エラー・取得状況を管理する
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
@@ -13,11 +18,18 @@ export default function AdminCategoryPage() {
 
   // カテゴリー一覧を取得する
   useEffect(() => {
+    // トークンが取得できるまでAPIを呼び出さない【追加】
+    if (!token) return;
+
     const controller = new AbortController();
 
     const fetchCategories = async () => {
       try {
         const res = await fetch("/api/admin/categories", {
+          // 認証用トークンを送信する【追加】
+          headers: {
+            Authorization: token,
+          },
           signal: controller.signal,
         });
 
@@ -30,8 +42,10 @@ export default function AdminCategoryPage() {
         // 通信が中止されていなければstateを更新する
         if (!controller.signal.aborted) {
           setCategories(data.categories);
+          setError("");
         }
       } catch (error) {
+        // 意図的な通信中止の場合は処理を終了する
         if (controller.signal.aborted) return;
 
         setError(
@@ -48,9 +62,9 @@ export default function AdminCategoryPage() {
 
     fetchCategories();
 
-    // ページを離れたときに通信を中止する
+    // ページを離れたときやトークン変更時に通信を中止する
     return () => controller.abort();
-  }, []);
+  }, [token]); // トークン取得時・更新時に処理を実行する【変更】
 
   return (
     <div>

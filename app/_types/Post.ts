@@ -7,7 +7,9 @@ export type Post = {
   id: number;
   title: string;
   content: string;
-  thumbnailUrl: string;
+
+  // Storageに保存したサムネイル画像のキー
+  thumbnailImageKey: string;
 
   // JSON通信では日時が文字列になる
   createdAt: string;
@@ -35,7 +37,10 @@ export type PostShowResponse = {
 export const postRequestSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
-  thumbnailUrl: z.string().url(),
+
+  // 画像URLではなく、Storageの画像キーが入力されているか検証する
+  thumbnailImageKey: z.string().min(1),
+
   categories: z.array(
     z.object({
       id: z.number().int().positive().max(2147483647),

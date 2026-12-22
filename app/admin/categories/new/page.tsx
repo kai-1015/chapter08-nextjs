@@ -3,6 +3,8 @@
 import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import CategoryForm from "../_components/CategoryForm";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+
 // カテゴリー作成APIのリクエスト型・レスポンス型
 import type {
   CreateCategoryRequestBody,
@@ -12,6 +14,9 @@ import type {
 export default function AdminCategoryNewPage() {
   // 画面遷移に使用するHook
   const router = useRouter();
+
+  // アクセストークンを取得する【追加】
+  const { token } = useSupabaseSession();
 
   // カテゴリー名を管理する
   const [name, setName] = useState("");
@@ -28,6 +33,12 @@ export default function AdminCategoryNewPage() {
     // 二重送信を防止する
     if (isSubmitting) return;
 
+    // トークンが存在しない場合は処理を中断する【追加】
+    if (!token) {
+      setError("ログイン情報を確認できません");
+      return;
+    }
+
     setIsSubmitting(true);
     setError("");
 
@@ -42,6 +53,8 @@ export default function AdminCategoryNewPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          // 認証用トークンを送信する【追加】
+          Authorization: token,
         },
         body: JSON.stringify(requestBody),
       });
@@ -84,7 +97,7 @@ export default function AdminCategoryNewPage() {
         name={name}
         setName={setName}
         onSubmit={handleSubmit}
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
       />
     </div>
   );

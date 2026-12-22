@@ -3,24 +3,26 @@
 import { useState, type SubmitEvent } from "react";
 import PostForm from "../_components/PostForm";
 import type { Category } from "@/app/_types/Category";
-// 新規記事作成後、編集ページに遷移のため
 import { useRouter } from "next/navigation";
-// 記事作成APIのリクエスト型・レスポンス型
 import type {
   CreatePostRequestBody,
   CreatePostResponse,
 } from "../../../_types/Post";
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
 export default function AdminPostNewPage() {
-  //ページ遷移を行うためのHook
+  // ページ遷移を行うためのHook
   const router = useRouter();
+
+  // アクセストークンを取得する
+  const { token } = useSupabaseSession();
 
   // 記事の入力値を管理する
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [thumbnailUrl, setThumbnailUrl] = useState(
-    "https://placehold.jp/800x400.png",
-  );
+
+  // サムネイル画像キーを管理する【変更①】
+  const [thumbnailImageKey, setThumbnailImageKey] = useState("");
 
   // 選択済みカテゴリーを管理する
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
@@ -39,17 +41,23 @@ export default function AdminPostNewPage() {
     // 二重送信を防ぐ
     if (isSubmitting) return;
 
+    // トークンが存在しない場合は処理を中断する
+    if (!token) {
+      setError("ログイン情報を確認できません");
+      return;
+    }
+
     // 送信開始・以前のエラーを初期化
     setIsSubmitting(true);
     setError("");
 
     try {
       // APIに送信するデータを作成する
-      // APIが要求するデータ構造と一致しているか確認する
       const requestBody: CreatePostRequestBody = {
         title,
         content,
-        thumbnailUrl,
+        // 画像URLではなく画像キーを送信する【変更②】
+        thumbnailImageKey,
         categories: selectedCategories.map((category) => ({ id: category.id })),
       };
 
@@ -58,6 +66,8 @@ export default function AdminPostNewPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          // 認証用トークンを送信する
+          Authorization: token,
         },
         body: JSON.stringify(requestBody),
       });
@@ -71,7 +81,6 @@ export default function AdminPostNewPage() {
       console.log("記事の作成に成功しました", res.status);
 
       // APIのレスポンスから作成した記事のIDを取得する
-      // 共通のレスポンス型を指定して、記事IDを取り出す
       const { id }: CreatePostResponse = await res.json();
 
       // 作成した記事の編集ページに遷移する
@@ -101,12 +110,13 @@ export default function AdminPostNewPage() {
         setTitle={setTitle}
         content={content}
         setContent={setContent}
-        thumbnailUrl={thumbnailUrl}
-        setThumbnailUrl={setThumbnailUrl}
+        // 画像キーと更新関数を渡す【変更③】
+        thumbnailImageKey={thumbnailImageKey}
+        setThumbnailImageKey={setThumbnailImageKey}
         selectedCategories={selectedCategories}
         setSelectedCategories={setSelectedCategories}
         onSubmit={handleSubmit}
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
       />
     </div>
   );
