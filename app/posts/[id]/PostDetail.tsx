@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
-// Supabase Storageを利用するために読み込む【追加①】
-import { supabase } from "@/app/_libs/supabase";
+// SWRを読み込む【追加】
+import useSWR from "swr";
 
-// 共通の記事型・詳細レスポンス型
-import type { Post, PostShowResponse } from "../../_types/Post";
+// 共通fetcherを読み込む【追加】
+import { fetcher } from "@/app/_libs/fetcher";
+
+// 画像URL生成の共通関数を読み込む【追加】
+import { getPostThumbnailUrl } from "@/app/_libs/postThumbnail";
+
+// 記事詳細レスポンス型を読み込む
+import type { PostShowResponse } from "@/app/_types/Post";
 
 // 親コンポーネントから受け取るIDの型
 type Props = {
@@ -16,56 +21,12 @@ type Props = {
 };
 
 export default function PostDetail({ id }: Props) {
-  // 記事情報・読み込み状態・エラーを管理する
-  const [post, setPost] = useState<Post | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  // SWRと共通fetcherで記事詳細を取得する【変更】
+  const { data, error, isLoading } =
+    useSWR<PostShowResponse, Error>(`/api/posts/${id}`, fetcher);
 
-  // IDに対応する記事を取得する
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const fetchPost = async () => {
-      try {
-        setIsLoading(true);
-        setError("");
-        setPost(null);
-
-        // 自作APIから記事詳細を取得する
-        const res = await fetch(`/api/posts/${id}`, {
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          throw new Error("記事を取得できませんでした");
-        }
-
-        // APIのレスポンスを取得する
-        const data: PostShowResponse = await res.json();
-
-        // レスポンスから記事情報を取り出す
-        if (!controller.signal.aborted) {
-          setPost(data.post);
-        }
-      } catch (e) {
-        // 通信中止によるエラーは表示しない
-        if (controller.signal.aborted) return;
-
-        setError(
-          e instanceof Error ? e.message : "予期しないエラーが発生しました",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchPost();
-
-    // ページを離れたときやID変更時に通信を中止する
-    return () => controller.abort();
-  }, [id]);
+  // レスポンスから記事情報を取り出す【追加】
+  const post = data?.post;
 
   // 読み込み中の表示
   if (isLoading) {
@@ -74,7 +35,7 @@ export default function PostDetail({ id }: Props) {
 
   // エラー発生時の表示
   if (error) {
-    return <p role="alert">エラー：{error}</p>;
+    return <p role="alert">エラー：{error.message}</p>;
   }
 
   // 記事が存在しない場合
@@ -82,17 +43,17 @@ export default function PostDetail({ id }: Props) {
     return <p>記事が見つかりませんでした。</p>;
   }
 
-  // 画像キーからStorageの公開URLを生成する【追加②】
-  const { data } = supabase.storage
-    .from("post_thumbnail")
-    .getPublicUrl(post.thumbnailImageKey);
+  // 共通関数を使って画像URLを生成する【変更】
+  const thumbnailImageUrl = getPostThumbnailUrl(
+    post.thumbnailImageKey,
+  );
 
   return (
     <main className="container mx-auto px-4 py-8">
       <article>
-        {/* Storageの公開URLを使用して画像を表示する【変更③】 */}
+        {/* サムネイル画像を表示する【変更】 */}
         <Image
-          src={data.publicUrl}
+          src={thumbnailImageUrl}
           alt={post.title}
           width={800}
           height={400}
@@ -101,7 +62,10 @@ export default function PostDetail({ id }: Props) {
 
         {/* 日付・カテゴリー */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <time dateTime={post.createdAt} className="text-sm text-gray-500">
+          <time
+            dateTime={post.createdAt}
+            className="text-sm text-gray-500"
+          >
             {new Date(post.createdAt).toLocaleDateString("ja-JP")}
           </time>
 
@@ -117,10 +81,14 @@ export default function PostDetail({ id }: Props) {
         </div>
 
         {/* 記事タイトル */}
-        <h1 className="mb-6 text-2xl font-bold">{post.title}</h1>
+        <h1 className="mb-6 text-2xl font-bold">
+          {post.title}
+        </h1>
 
         {/* 記事本文を安全にテキストとして表示する */}
-        <div className="text-gray-700 whitespace-pre-wrap">{post.content}</div>
+        <div className="text-gray-700 whitespace-pre-wrap">
+          {post.content}
+        </div>
       </article>
 
       {/* 記事一覧へ戻る */}

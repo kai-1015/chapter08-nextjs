@@ -1,40 +1,34 @@
 "use client";
 
-// ReactのHook・イベント型を読み込む
-import { useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useState, type ChangeEvent } from "react";
+import Image from "next/image";
 
-// Supabaseと固有ID生成ライブラリを読み込む【追加】
+import {
+  Controller,
+  useWatch,
+  type UseFormReturn,
+  type SubmitHandler,
+} from "react-hook-form";
+
 import { supabase } from "@/app/_libs/supabase";
 import { v4 as uuidv4 } from "uuid";
 
-// カテゴリー選択コンポーネントを読み込む
+// 画像URL生成の共通関数【追加】
+import { getPostThumbnailUrl } from "@/app/_libs/postThumbnail";
+
 import CategoriesSelect from "./CategoriesSelect";
 
-// 共通のカテゴリー型を読み込む
-import type { Category } from "@/app/_types/Category";
+import type { CreatePostRequestBody } from "@/app/_types/Post";
 
 type Props = {
   // 新規作成か編集かを判定する
   mode: "new" | "edit";
 
-  // タイトルと更新関数
-  title: string;
-  setTitle: (title: string) => void;
+  // 親コンポーネントからRHFの機能を受け取る
+  form: UseFormReturn<CreatePostRequestBody>;
 
-  // 記事本文と更新関数
-  content: string;
-  setContent: (content: string) => void;
-
-  // サムネイル画像キーと更新関数【変更】
-  thumbnailImageKey: string;
-  setThumbnailImageKey: (thumbnailImageKey: string) => void;
-
-  // 選択済みカテゴリーと更新関数
-  selectedCategories: Category[];
-  setSelectedCategories: (categories: Category[]) => void;
-
-  // フォーム送信処理
-  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
+  // バリデーション成功後の送信処理
+  onSubmit: SubmitHandler<CreatePostRequestBody>;
 
   // 記事削除処理（省略可能）
   onDelete?: () => void;
@@ -45,25 +39,37 @@ type Props = {
 
 export default function PostForm({
   mode,
-  title,
-  setTitle,
-  content,
-  setContent,
-  thumbnailImageKey,
-  setThumbnailImageKey,
-  selectedCategories,
-  setSelectedCategories,
+  form,
   onSubmit,
   onDelete,
   disabled,
 }: Props) {
-  // 画像のアップロード状況を管理する【追加】
+  const {
+    register,
+    control,
+    setValue,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = form;
+
+  // 画像のアップロード状況を管理する
   const [isUploading, setIsUploading] = useState(false);
 
-  // 送信中または画像アップロード中の場合は操作を制限する
-  const isDisabled = disabled || isUploading;
+  // フォーム内の画像キーの変更を監視する
+  const thumbnailImageKey = useWatch({
+    control,
+    name: "thumbnailImageKey",
+  });
 
-  // 画像アップロード処理【追加】
+  // 画像キーが存在する場合は公開URLを生成する【追加】
+  const thumbnailImageUrl = thumbnailImageKey
+    ? getPostThumbnailUrl(thumbnailImageKey)
+    : null;
+
+  // 操作中の場合はフォーム操作を制限する
+  const isDisabled = disabled || isSubmitting || isUploading;
+
+  // 画像アップロード処理
   const handleImageChange = async (
     event: ChangeEvent<HTMLInputElement>,
   ): Promise<void> => {
@@ -78,10 +84,9 @@ export default function PostForm({
     // 選択された画像を取得する
     const file = event.target.files[0];
 
-    // ファイルの保存先を指定する
+    // UUIDを生成して画像の保存先を指定する
     const filePath = `private/${uuidv4()}`;
 
-    // アップロード開始
     setIsUploading(true);
 
     try {
@@ -93,14 +98,16 @@ export default function PostForm({
           upsert: false,
         });
 
-      // アップロードに失敗した場合
       if (error) {
         alert(error.message);
         return;
       }
 
-      // アップロードされた画像のキーを親コンポーネントに保存する
-      setThumbnailImageKey(data.path);
+      // 保存された画像キーをRHFに設定する
+      setValue("thumbnailImageKey", data.path, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
     } catch (error) {
       alert(
         error instanceof Error
@@ -108,7 +115,6 @@ export default function PostForm({
           : "画像のアップロードに失敗しました",
       );
     } finally {
-      // 成功・失敗にかかわらずアップロード状態を終了する
       setIsUploading(false);
     }
   };
@@ -116,13 +122,14 @@ export default function PostForm({
   return (
     <form
       onSubmit={(e) => {
-        // アップロード中や画像キーがない場合は送信を防止する
+        // 操作中や画像キーがない場合は送信を防止する
         if (isDisabled || !thumbnailImageKey) {
           e.preventDefault();
           return;
         }
 
-        onSubmit(e);
+        // RHFによる入力検証と送信処理
+        return handleSubmit(onSubmit)(e);
       }}
       className="space-y-6"
     >
@@ -133,11 +140,16 @@ export default function PostForm({
         <input
           id="title"
           type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          {...register("title")}
           disabled={isDisabled}
           className="w-full rounded border p-2"
         />
+
+        {errors.title && (
+          <p className="mt-1 text-sm text-red-500">
+            {errors.title.message}
+          </p>
+        )}
       </div>
 
       {/* 内容入力欄 */}
@@ -146,17 +158,43 @@ export default function PostForm({
 
         <textarea
           id="content"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
+          {...register("content")}
           disabled={isDisabled}
           rows={3}
           className="w-full rounded border p-2"
         />
+
+        {errors.content && (
+          <p className="mt-1 text-sm text-red-500">
+            {errors.content.message}
+          </p>
+        )}
       </div>
 
-      {/* サムネイル画像選択欄【変更】 */}
+      {/* サムネイル画像選択欄 */}
       <div>
-        <label htmlFor="thumbnailImageKey">サムネイル</label>
+        {/* 画像URLが存在する場合はプレビューを表示する【追加】 */}
+        {thumbnailImageUrl && (
+          <div className="mb-4">
+            <p className="mb-2 text-sm text-gray-600">
+              現在のサムネイル
+            </p>
+
+            <Image
+              src={thumbnailImageUrl}
+              alt="サムネイル画像のプレビュー"
+              width={400}
+              height={200}
+              className="h-auto max-w-full rounded border"
+            />
+          </div>
+        )}
+
+        <label htmlFor="thumbnailImageKey">
+          {thumbnailImageKey
+            ? "サムネイルを変更"
+            : "サムネイル"}
+        </label>
 
         <input
           id="thumbnailImageKey"
@@ -167,24 +205,46 @@ export default function PostForm({
           className="w-full rounded border p-2"
         />
 
-        {/* アップロード中の表示 */}
+        {/* 画像キーをRHFの管理対象にする */}
+        <input
+          type="hidden"
+          {...register("thumbnailImageKey")}
+        />
+
         {isUploading && <p>画像をアップロード中...</p>}
+
+        {errors.thumbnailImageKey && (
+          <p className="mt-1 text-sm text-red-500">
+            {errors.thumbnailImageKey.message}
+          </p>
+        )}
       </div>
 
-      {/* 作成済みのカテゴリー選択コンポーネント */}
+      {/* カテゴリー選択欄 */}
       <div>
         <p>カテゴリー</p>
 
-        <CategoriesSelect
-          selectedCategories={selectedCategories}
-          setSelectedCategories={setSelectedCategories}
-          disabled={isDisabled}
+        <Controller
+          name="categories"
+          control={control}
+          render={({ field }) => (
+            <CategoriesSelect
+              selectedCategories={field.value}
+              onChange={field.onChange}
+              disabled={isDisabled}
+            />
+          )}
         />
+
+        {errors.categories && (
+          <p className="mt-1 text-sm text-red-500">
+            カテゴリーの選択内容が正しくありません
+          </p>
+        )}
       </div>
 
       {/* 作成・更新・削除ボタン */}
       <div className="flex gap-4">
-        {/* modeに応じてボタンの文字を切り替える */}
         <button
           type="submit"
           disabled={isDisabled || !thumbnailImageKey}
@@ -193,7 +253,6 @@ export default function PostForm({
           {mode === "new" ? "作成" : "更新"}
         </button>
 
-        {/* 編集モードで削除関数がある場合だけ表示する */}
         {mode === "edit" && onDelete && (
           <button
             type="button"

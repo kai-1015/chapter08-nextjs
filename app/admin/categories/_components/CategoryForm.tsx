@@ -2,13 +2,21 @@
 
 import type { SubmitEvent } from "react";
 
+// RHFのregister関数の型を読み込む【追加】
+import type { UseFormRegister } from "react-hook-form";
+
+// 既存の共通リクエスト型を読み込む【追加】
+import type { CreateCategoryRequestBody } from "@/app/_types/Category";
+
 type Props = {
   // 新規作成・編集モードの切り替え
   mode: "new" | "edit";
 
-  // カテゴリー名と更新関数
-  name: string;
-  setName: (name: string) => void;
+  // RHFの入力欄登録関数【変更】
+  register: UseFormRegister<CreateCategoryRequestBody>;
+
+  // カテゴリー名のバリデーションエラー【追加】
+  nameError?: string;
 
   // フォーム送信処理
   onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
@@ -22,8 +30,8 @@ type Props = {
 
 export default function CategoryForm({
   mode,
-  name,
-  setName,
+  register,
+  nameError,
   onSubmit,
   onDelete,
   disabled,
@@ -37,11 +45,18 @@ export default function CategoryForm({
         <input
           id="name"
           type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          {...register("name")}
           disabled={disabled}
+          aria-invalid={!!nameError}
           className="w-full rounded border p-2"
         />
+
+        {/* バリデーションエラーの表示【追加】 */}
+        {nameError && (
+          <p className="mt-1 text-sm text-red-500" role="alert">
+            {nameError}
+          </p>
+        )}
       </div>
 
       {/* 作成・更新・削除ボタン */}

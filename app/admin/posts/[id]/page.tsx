@@ -1,128 +1,114 @@
 "use client";
 
-import { useState, useEffect, useRef, type SubmitEvent } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+
+// RHF・Zod・SWRを読み込む【追加】
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import useSWR from "swr";
+
+// 共通fetcherを読み込む【追加】
+import { fetcher } from "@/app/_libs/fetcher";
+
 import PostForm from "../_components/PostForm";
-import type { Category } from "@/app/_types/Category";
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
-// 記事詳細レスポンス型・記事更新リクエスト型
+// 記事の共通スキーマ【追加】
+import { postRequestSchema } from "@/app/_types/Post";
+
+// 記事詳細レスポンス型・更新リクエスト型
 import type {
   PostShowResponse,
   UpdatePostRequestBody,
-} from "../../../_types/Post";
+} from "@/app/_types/Post";
 
 export default function AdminPostEditPage() {
   // URLから記事IDを取得する
   const { id } = useParams<{ id: string }>();
 
-  // 削除成功後の画面遷移に使用する
+  // 画面遷移に使用する
   const router = useRouter();
 
   // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // 取得済みの記事IDを保持する
+  // 初期値を設定済みの記事IDを保持する
   const loadedPostId = useRef<string | null>(null);
 
-  // 記事の入力値を管理する
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  // 削除処理の状態を管理する【変更】
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // サムネイル画像キーを管理する【変更①】
-  const [thumbnailImageKey, setThumbnailImageKey] = useState("");
-
-  // 選択済みカテゴリーを管理する
-  const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
-
-  // 記事の取得状況とエラーを管理する
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // 記事の更新・削除状況とエラーを管理する
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // 更新・削除時のエラーを管理する
   const [submitError, setSubmitError] = useState("");
 
-  // 記事情報の取得処理（GET）
+  // APIのURLを定義する【追加】
+  const url = `/api/admin/posts/${id}`;
+
+  // トークン取得後にAPIを呼び出す【追加】
+  const key: [string, string] | null = token
+    ? [url, token]
+    : null;
+
+  // SWRと共通fetcherによる記事詳細取得（GET）【変更】
+  const { data, error, isLoading, mutate } =
+    useSWR<PostShowResponse>(key, fetcher);
+
+  // RHFによるフォーム管理【変更】
+  const form = useForm<UpdatePostRequestBody>({
+    resolver: zodResolver(postRequestSchema),
+    defaultValues: {
+      title: "",
+      content: "",
+      thumbnailImageKey: "",
+      categories: [],
+    },
+  });
+
+  // RHFから必要な機能を取り出す
+  const {
+    reset,
+    formState: { isSubmitting },
+  } = form;
+
+  // 取得した記事情報をフォームの初期値に設定する【変更】
   useEffect(() => {
-    // トークンが取得できるまでAPIを呼び出さない
     if (!token) {
       loadedPostId.current = null;
       return;
     }
 
-    // 取得済みの記事を再取得して入力内容を上書きしない
+    if (!data) return;
+
+    // 再取得による編集中の入力内容の上書きを防止する
     if (loadedPostId.current === id) return;
 
-    loadedPostId.current = null;
+    const { post } = data;
 
-    const controller = new AbortController();
+    // 取得した記事情報をRHFに設定する
+    reset({
+      title: post.title,
+      content: post.content,
+      thumbnailImageKey: post.thumbnailImageKey,
 
-    const fetchPost = async () => {
-      setIsLoading(true);
-      setError("");
+      // 中間テーブルからカテゴリーIDだけを取り出す
+      categories: post.postCategories.map(
+        (postCategory) => ({
+          id: postCategory.category.id,
+        }),
+      ),
+    });
 
-      try {
-        const res = await fetch(`/api/admin/posts/${id}`, {
-          // 認証用トークンを送信する
-          headers: {
-            Authorization: token,
-          },
-          signal: controller.signal,
-        });
+    // 初期値を設定した記事IDを記録する
+    loadedPostId.current = id;
+  }, [data, id, token, reset]);
 
-        if (!res.ok) {
-          throw new Error("記事を取得できませんでした");
-        }
-
-        const data: PostShowResponse = await res.json();
-
-        // 通信が中止されていた場合はstateを更新しない
-        if (controller.signal.aborted) return;
-
-        const { post } = data;
-
-        // 取得した記事情報をstateに保存する
-        setTitle(post.title);
-        setContent(post.content);
-
-        // DBから取得した画像キーをstateに保存する【変更②】
-        setThumbnailImageKey(post.thumbnailImageKey);
-
-        // 中間テーブルからカテゴリー情報を抽出する
-        setSelectedCategories(
-          post.postCategories.map((postCategory) => postCategory.category),
-        );
-
-        // 記事の取得が完了したことを記録する
-        loadedPostId.current = id;
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        setError(
-          error instanceof Error
-            ? error.message
-            : "予期しないエラーが発生しました",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchPost();
-
-    return () => controller.abort();
-  }, [id, token]);
-
-  // 記事の更新処理（PUT）
-  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
-    // HTML標準のフォーム送信を防止する
-    e.preventDefault();
-
-    // 二重送信を防止する
-    if (isSubmitting) return;
+  // 記事の更新処理（PUT）【変更】
+  const onSubmit = async (
+    values: UpdatePostRequestBody,
+  ) => {
+    // 削除中の場合は処理を中断する
+    if (isDeleting) return;
 
     // トークンが存在しない場合は処理を中断する
     if (!token) {
@@ -130,79 +116,71 @@ export default function AdminPostEditPage() {
       return;
     }
 
-    // 送信開始・エラーの初期化
-    setIsSubmitting(true);
     setSubmitError("");
 
     try {
-      // 共通のリクエスト型に合わせて送信データを作成する
-      const requestBody: UpdatePostRequestBody = {
-        title,
-        content,
-        // 画像URLではなく画像キーを送信する【変更③】
-        thumbnailImageKey,
-        categories: selectedCategories.map((category) => ({ id: category.id })),
-      };
-
-      // IDを指定してPUTリクエストを送信する
-      const res = await fetch(`/api/admin/posts/${id}`, {
+      // 記事更新APIにPUTリクエストを送信する
+      const res = await fetch(url, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          // 認証用トークンを送信する
           Authorization: token,
         },
-        body: JSON.stringify(requestBody),
+
+        // RHFで管理した入力データを送信する
+        body: JSON.stringify(values),
       });
 
-      // 記事の更新に失敗した場合
       if (!res.ok) {
         throw new Error("記事の更新に失敗しました");
       }
-
-      // 更新成功時に通知する
-      alert("記事を更新しました");
     } catch (error) {
       setSubmitError(
         error instanceof Error
           ? error.message
           : "予期しないエラーが発生しました",
       );
-    } finally {
-      // 送信状態を終了する
-      setIsSubmitting(false);
+      return;
     }
+
+    // 更新後の記事情報を再取得する【追加】
+    try {
+      await mutate();
+    } catch {
+      setSubmitError(
+        "更新は成功しましたが、最新情報の取得に失敗しました",
+      );
+    }
+
+    // 更新成功を通知する
+    alert("記事を更新しました");
   };
 
   // 記事の削除処理（DELETE）
   const handleDelete = async () => {
-    // 二重送信を防止する
-    if (isSubmitting) return;
+    // 更新中・削除中の操作を防止する
+    if (isSubmitting || isDeleting) return;
 
-    // トークンが存在しない場合は処理を中断する
     if (!token) {
       setSubmitError("ログイン情報を確認できません");
       return;
     }
 
-    // 削除確認：キャンセルされた場合は処理を終了する
+    // 削除前の確認
     if (!confirm("本当に記事を削除しますか？")) return;
 
-    // 送信開始・エラーの初期化
-    setIsSubmitting(true);
+    setIsDeleting(true);
     setSubmitError("");
 
     try {
       // 記事削除APIにDELETEリクエストを送信する
-      const res = await fetch(`/api/admin/posts/${id}`, {
+      const res = await fetch(url, {
         method: "DELETE",
-        // 認証用トークンを送信する
         headers: {
           Authorization: token,
         },
       });
 
-      // 削除に失敗した場合
       if (!res.ok) {
         throw new Error("記事の削除に失敗しました");
       }
@@ -216,39 +194,47 @@ export default function AdminPostEditPage() {
           : "予期しないエラーが発生しました",
       );
     } finally {
-      // 送信状態を終了する
-      setIsSubmitting(false);
+      setIsDeleting(false);
     }
   };
 
   // 読み込み中の表示
   if (isLoading || !token) return <p>読み込み中...</p>;
 
-  // 記事取得時のエラー表示
-  if (error) return <p className="text-red-500">{error}</p>;
+  // 初回取得に失敗した場合の表示
+  if (!data) {
+    return (
+      <p className="text-red-500">
+        {error instanceof Error
+          ? error.message
+          : "記事を取得できませんでした"}
+      </p>
+    );
+  }
 
   return (
     <div>
       <h2 className="text-2xl font-bold mb-4">記事編集</h2>
 
-      {/* 記事更新時のエラー表示 */}
-      {submitError && <p className="text-red-500">{submitError}</p>}
+      {/* 再取得時のエラー表示 */}
+      {error && (
+        <p className="text-red-500">
+          最新の記事情報を取得できませんでした
+        </p>
+      )}
 
-      {/* 共通フォームを編集モードで再利用する */}
+      {/* 更新・削除時のエラー表示 */}
+      {submitError && (
+        <p className="text-red-500">{submitError}</p>
+      )}
+
+      {/* 共通フォームを編集モードで再利用する【変更】 */}
       <PostForm
         mode="edit"
-        title={title}
-        setTitle={setTitle}
-        content={content}
-        setContent={setContent}
-        // 画像キーと更新関数を渡す【変更④】
-        thumbnailImageKey={thumbnailImageKey}
-        setThumbnailImageKey={setThumbnailImageKey}
-        selectedCategories={selectedCategories}
-        setSelectedCategories={setSelectedCategories}
-        onSubmit={handleSubmit}
+        form={form}
+        onSubmit={onSubmit}
         onDelete={handleDelete}
-        disabled={isSubmitting || !token}
+        disabled={isDeleting || !token}
       />
     </div>
   );

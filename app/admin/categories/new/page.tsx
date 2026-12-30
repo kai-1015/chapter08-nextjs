@@ -1,9 +1,18 @@
 "use client";
 
-import { useState, type SubmitEvent } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import CategoryForm from "../_components/CategoryForm";
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+
+// フォーム管理用のライブラリ【追加】
+import { useForm } from "react-hook-form";
+
+// RHFとZodを連携するためのライブラリ【追加】
+import { zodResolver } from "@hookform/resolvers/zod";
+
+// 既存の共通バリデーションを読み込む【追加】
+import { categoryRequestSchema } from "@/app/_types/Category";
 
 // カテゴリー作成APIのリクエスト型・レスポンス型
 import type {
@@ -15,48 +24,52 @@ export default function AdminCategoryNewPage() {
   // 画面遷移に使用するHook
   const router = useRouter();
 
-  // アクセストークンを取得する【追加】
+  // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // カテゴリー名を管理する
-  const [name, setName] = useState("");
+  // RHFで入力値・バリデーション・送信状態を管理する【変更】
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateCategoryRequestBody>({
+    // 既存のZodスキーマを使用する【追加】
+    resolver: zodResolver(categoryRequestSchema),
 
-  // 送信状態とエラーを管理する
-  const [isSubmitting, setIsSubmitting] = useState(false);
+    // フォームの初期値
+    defaultValues: {
+      name: "",
+    },
+  });
+
+  // API通信時のエラーを管理する
+  //・入力値の検証エラー	RHFの errors	カテゴリー名が空欄
+  //・API通信・処理エラー	useState の error	DB登録失敗・認証失敗
+  //入力フォームのバリデーションと、バックエンドへの通信結果は別のものであるためuseStateで管理する
   const [error, setError] = useState("");
 
-  // カテゴリーの新規作成処理（POST）
-  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
-    // HTML標準のフォーム送信を防止する
-    e.preventDefault();
+  // カテゴリーの新規作成処理（POST）【変更】
+  const onSubmit = async (data: CreateCategoryRequestBody) => {
+    // 以前のエラーを初期化する
+    setError("");
 
-    // 二重送信を防止する
-    if (isSubmitting) return;
-
-    // トークンが存在しない場合は処理を中断する【追加】
+    // トークンが存在しない場合は処理を中断する
     if (!token) {
       setError("ログイン情報を確認できません");
       return;
     }
 
-    setIsSubmitting(true);
-    setError("");
-
     try {
-      // 共通型に合わせて送信データを作成する
-      const requestBody: CreateCategoryRequestBody = {
-        name,
-      };
-
       // カテゴリー作成APIにPOSTリクエストを送信する
       const res = await fetch("/api/admin/categories", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          // 認証用トークンを送信する【追加】
           Authorization: token,
         },
-        body: JSON.stringify(requestBody),
+
+        // RHFから受け取った検証済みデータを送信する【変更】
+        body: JSON.stringify(data),
       });
 
       // 作成に失敗した場合
@@ -78,9 +91,6 @@ export default function AdminCategoryNewPage() {
           ? error.message
           : "予期しないエラーが発生しました",
       );
-    } finally {
-      // 送信状態を終了する
-      setIsSubmitting(false);
     }
   };
 
@@ -88,15 +98,15 @@ export default function AdminCategoryNewPage() {
     <div>
       <h2 className="text-2xl font-bold mb-4">カテゴリー作成</h2>
 
-      {/* エラー発生時の表示 */}
+      {/* API通信時のエラー表示 */}
       {error && <p className="text-red-500">{error}</p>}
 
       {/* 共通フォームを新規作成モードで利用する */}
       <CategoryForm
         mode="new"
-        name={name}
-        setName={setName}
-        onSubmit={handleSubmit}
+        register={register}
+        nameError={errors.name?.message}
+        onSubmit={handleSubmit(onSubmit)}
         disabled={isSubmitting || !token}
       />
     </div>

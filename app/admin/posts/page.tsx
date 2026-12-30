@@ -1,78 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+
+// SWRを読み込む【追加】
+import useSWR from "swr";
+
+// 共通fetcherを読み込む【追加】
+import { fetcher } from "@/app/_libs/fetcher";
+
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
-// 共通の記事型・記事一覧レスポンス型を読み込む
-import type { Post, PostIndexResponse } from "../../_types/Post";
+// 記事一覧レスポンス型を読み込む
+import type { PostIndexResponse } from "@/app/_types/Post";
 
 export default function AdminPostPage() {
-  // アクセストークンを取得する【追加】
+  // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // 記事一覧・エラー・読み込み状態を管理する
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  // APIのURLを定義する【追加】
+  const url = "/api/admin/posts";
 
-  useEffect(() => {
-    // トークンが取得できるまでAPIを呼び出さない【追加】
-    if (!token) return;
+  // トークン取得後にAPIリクエストを実行する【追加】
+  const key: [string, string] | null = token
+    ? [url, token]
+    : null;
 
-    // 中止用のコントローラーを作る
-    const controller = new AbortController();
+  // SWRと共通fetcherを利用して記事一覧を取得する【変更】
+  const { data, error, isLoading } =
+    useSWR<PostIndexResponse, Error>(key, fetcher);
 
-    // APIから記事一覧を取得する
-    const fetchPosts = async () => {
-      try {
-        const res = await fetch("/api/admin/posts", {
-          // 認証用トークンを送信する【追加】
-          headers: {
-            Authorization: token,
-          },
-          signal: controller.signal,
-        });
+  // レスポンスから記事一覧を取り出す【追加】
+  const posts = data?.posts ?? [];
 
-        if (!res.ok) {
-          throw new Error("記事を取得できませんでした");
-        }
-
-        const data: PostIndexResponse = await res.json();
-
-        // 通信が中止されていなければ記事を保存する
-        if (!controller.signal.aborted) {
-          setPosts(data.posts);
-          setError("");
-        }
-      } catch (error) {
-        // 意図的な通信中止の場合は処理を終了する
-        if (controller.signal.aborted) return;
-
-        setError(
-          error instanceof Error
-            ? error.message
-            : "予期しないエラーが発生しました",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    // 関数の起動
-    fetchPosts();
-
-    // ページを離れたときやトークン変更時に通信を中止する
-    return () => controller.abort();
-  }, [token]); // トークン取得時・更新時に処理を実行する【変更】
+  // トークンの取得待ちも読み込み中として扱う【追加】
+  const loading = !token || isLoading;
 
   return (
     <div>
       {/* 見出しと新規作成ボタン */}
       <div className="flex flex-row items-center justify-between mb-4">
         <h1 className="text-2xl font-bold">記事一覧</h1>
+
         <Link
           href="/admin/posts/new"
           className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
@@ -82,13 +50,17 @@ export default function AdminPostPage() {
       </div>
 
       {/* データ取得中の表示 */}
-      {isLoading && <p>読み込み中</p>}
+      {loading && <p>読み込み中</p>}
 
       {/* エラー発生時の表示 */}
-      {error && <p className="text-red-500">{error}</p>}
+      {error && (
+        <p className="text-red-500">{error.message}</p>
+      )}
 
       {/* 記事が存在しない場合の表示 */}
-      {!isLoading && !error && posts.length === 0 && <p>記事がありません</p>}
+      {!loading && !error && posts.length === 0 && (
+        <p>記事がありません</p>
+      )}
 
       {/* 取得した記事を1件ずつ表示する */}
       {posts.map((post) => (

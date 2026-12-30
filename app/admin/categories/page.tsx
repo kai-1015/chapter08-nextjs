@@ -1,70 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import useSWR from "swr";
+
+// 共通fetcherを読み込む【追加】
+import { fetcher } from "@/app/_libs/fetcher";
+
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
-// 共通のカテゴリー型・一覧レスポンス型
-import type { Category, CategoryIndexResponse } from "@/app/_types/Category";
+// カテゴリー一覧レスポンス型
+import type { CategoryIndexResponse } from "@/app/_types/Category";
 
 export default function AdminCategoryPage() {
-  // アクセストークンを取得する【追加】
+  // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // カテゴリー一覧・エラー・取得状況を管理する
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  // トークン取得後にAPIを呼び出す【追加】
+  const key: [string, string] | null = token
+    ? ["/api/admin/categories", token]
+    : null;
 
-  // カテゴリー一覧を取得する
-  useEffect(() => {
-    // トークンが取得できるまでAPIを呼び出さない【追加】
-    if (!token) return;
+  // SWRと共通fetcherによるカテゴリー一覧取得（GET）【変更】
+  const { data, error, isLoading } =
+    useSWR<CategoryIndexResponse>(key, fetcher);
 
-    const controller = new AbortController();
+  // 取得したカテゴリー一覧を取り出す【変更】
+  const categories = data?.categories ?? [];
 
-    const fetchCategories = async () => {
-      try {
-        const res = await fetch("/api/admin/categories", {
-          // 認証用トークンを送信する【追加】
-          headers: {
-            Authorization: token,
-          },
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          throw new Error("カテゴリーを取得できませんでした");
-        }
-
-        const data: CategoryIndexResponse = await res.json();
-
-        // 通信が中止されていなければstateを更新する
-        if (!controller.signal.aborted) {
-          setCategories(data.categories);
-          setError("");
-        }
-      } catch (error) {
-        // 意図的な通信中止の場合は処理を終了する
-        if (controller.signal.aborted) return;
-
-        setError(
-          error instanceof Error
-            ? error.message
-            : "予期しないエラーが発生しました",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchCategories();
-
-    // ページを離れたときやトークン変更時に通信を中止する
-    return () => controller.abort();
-  }, [token]); // トークン取得時・更新時に処理を実行する【変更】
+  // トークン取得前も読み込み中として扱う【追加】
+  const loading = !token || isLoading;
 
   return (
     <div>
@@ -81,13 +45,19 @@ export default function AdminCategoryPage() {
       </div>
 
       {/* 読み込み中の表示 */}
-      {isLoading && <p>読み込み中...</p>}
+      {loading && <p>読み込み中...</p>}
 
-      {/* エラー発生時の表示 */}
-      {error && <p className="text-red-500">{error}</p>}
+      {/* エラー発生時の表示【変更】 */}
+      {error && (
+        <p className="text-red-500">
+          {error instanceof Error
+            ? error.message
+            : "予期しないエラーが発生しました"}
+        </p>
+      )}
 
       {/* カテゴリーが存在しない場合 */}
-      {!isLoading && !error && categories.length === 0 && (
+      {!loading && !error && categories.length === 0 && (
         <p>カテゴリーがありません</p>
       )}
 

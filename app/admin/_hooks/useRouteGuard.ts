@@ -1,20 +1,21 @@
-import { useSupabaseSession } from '@/app/_hooks/useSupabaseSession'
-import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 export const useRouteGuard = () => {
-  const router = useRouter()
-  const { session, isLoading } = useSupabaseSession()
+  const router = useRouter();
+  const { session, isLoading } = useSupabaseSession();
 
   useEffect(() => {
-    if (isLoading) return // sessionの取得中は何もしない
+    // 認証情報の取得中は処理しない
+    if (isLoading) return;
 
-    const fetcher = async () => {
-      if (session === null) {
-        router.replace('/sign_in')
-      }
+    // 未ログインの場合はログイン画面へ遷移する
+    if (!session) {
+      router.replace("/sign_in");
     }
+  }, [router, isLoading, session]);
 
-    fetcher()
-  }, [router, isLoading, session])
-}
+  // 認証状態を呼び出し元に返す【追加】
+  return { session, isLoading };
+};
