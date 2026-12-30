@@ -3,11 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 
-// SWRを読み込む【追加】
-import useSWR from "swr";
-
-// 共通fetcherを読み込む【追加】
-import { fetcher } from "@/app/_libs/fetcher";
+import { useFetch } from "@/app/_hooks/useFetch";
 
 // 画像URL生成の共通関数を読み込む【追加】
 import { getPostThumbnailUrl } from "@/app/_libs/postThumbnail";
@@ -16,9 +12,9 @@ import { getPostThumbnailUrl } from "@/app/_libs/postThumbnail";
 import type { PostIndexResponse } from "@/app/_types/Post";
 
 export default function PostList() {
-  // SWRと共通fetcherを利用して記事一覧を取得する【変更】
+  // 共通Hookを利用して記事一覧を取得する【変更】
   const { data, error, isLoading } =
-    useSWR<PostIndexResponse, Error>("/api/posts", fetcher);
+    useFetch<PostIndexResponse>("/api/posts");
 
   // レスポンスから記事一覧を取り出す【追加】
   const posts = data?.posts ?? [];

@@ -5,13 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import useSWR from "swr";
+import { useFetch } from "@/app/_hooks/useFetch";
 
 import CategoryForm from "../_components/CategoryForm";
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
-
-// 共通fetcherを読み込む【変更】
-import { fetcher } from "@/app/_libs/fetcher";
 
 // カテゴリーの共通スキーマ
 import { categoryRequestSchema } from "@/app/_types/Category";
@@ -44,14 +41,9 @@ export default function AdminCategoryEditPage() {
   // APIのURLを定義する
   const url = `/api/admin/categories/${id}`;
 
-  // トークン取得後にAPIを呼び出す
-  const key: [string, string] | null = token
-    ? [url, token]
-    : null;
-
-  // SWRと共通fetcherによるカテゴリー詳細取得（GET）【変更】
+  // 共通Hookによるカテゴリー詳細取得（GET）【変更】
   const { data, error, isLoading, mutate } =
-    useSWR<CategoryShowResponse>(key, fetcher);
+    useFetch<CategoryShowResponse>(url, { token });
 
   // RHFによるフォーム管理
   const {

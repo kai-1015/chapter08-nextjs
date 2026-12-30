@@ -6,10 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 // RHF・Zod・SWRを読み込む【追加】
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import useSWR from "swr";
-
-// 共通fetcherを読み込む【追加】
-import { fetcher } from "@/app/_libs/fetcher";
+import { useFetch } from "@/app/_hooks/useFetch";
 
 import PostForm from "../_components/PostForm";
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
@@ -45,14 +42,9 @@ export default function AdminPostEditPage() {
   // APIのURLを定義する【追加】
   const url = `/api/admin/posts/${id}`;
 
-  // トークン取得後にAPIを呼び出す【追加】
-  const key: [string, string] | null = token
-    ? [url, token]
-    : null;
-
-  // SWRと共通fetcherによる記事詳細取得（GET）【変更】
+  // 共通Hookによる記事詳細取得（GET）【変更】
   const { data, error, isLoading, mutate } =
-    useSWR<PostShowResponse>(key, fetcher);
+    useFetch<PostShowResponse>(url, { token });
 
   // RHFによるフォーム管理【変更】
   const form = useForm<UpdatePostRequestBody>({

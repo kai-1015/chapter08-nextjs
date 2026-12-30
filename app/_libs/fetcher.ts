@@ -2,7 +2,7 @@
 //ユニオン型とタプル型を組み合わせて、SWRのキーの型を定義することで
 //認証の有無に応じて、2種類の値を受け取れるようにしている。
 //前者は認証なしのGETリクエスト、後者は認証ありのGETリクエストを想定している。
-type FetchKey = string | [string, string];
+export type FetchKey = string | [string, string];
 
 // GETリクエスト用の共通fetcher
 //共通fetcherはカテゴリーだけでなく、記事などのデータも取得するため、

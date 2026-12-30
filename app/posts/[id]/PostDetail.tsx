@@ -3,11 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 
-// SWRを読み込む【追加】
-import useSWR from "swr";
-
-// 共通fetcherを読み込む【追加】
-import { fetcher } from "@/app/_libs/fetcher";
+import { useFetch } from "@/app/_hooks/useFetch";
 
 // 画像URL生成の共通関数を読み込む【追加】
 import { getPostThumbnailUrl } from "@/app/_libs/postThumbnail";
@@ -21,9 +17,9 @@ type Props = {
 };
 
 export default function PostDetail({ id }: Props) {
-  // SWRと共通fetcherで記事詳細を取得する【変更】
+  // 共通Hookで記事詳細を取得する【変更】
   const { data, error, isLoading } =
-    useSWR<PostShowResponse, Error>(`/api/posts/${id}`, fetcher);
+    useFetch<PostShowResponse>(`/api/posts/${id}`);
 
   // レスポンスから記事情報を取り出す【追加】
   const post = data?.post;

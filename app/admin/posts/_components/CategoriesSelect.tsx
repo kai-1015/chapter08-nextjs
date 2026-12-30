@@ -1,7 +1,6 @@
 "use client";
 
-import useSWR from "swr";
-import { fetcher } from "@/app/_libs/fetcher";
+import { useFetch } from "@/app/_hooks/useFetch";
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
 // カテゴリー型・一覧レスポンス型
@@ -33,14 +32,9 @@ export default function CategoriesSelect({
   // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // トークン取得後にAPIを呼び出す
-  const key: [string, string] | null = token
-    ? ["/api/admin/categories", token]
-    : null;
-
-  // SWRと共通fetcherでカテゴリー一覧を取得する【変更】
+  // 共通Hookでカテゴリー一覧を取得する【変更】
   const { data, error, isLoading } =
-    useSWR<CategoryIndexResponse>(key, fetcher);
+    useFetch<CategoryIndexResponse>("/api/admin/categories", { token });
 
   // 表示用のカテゴリー一覧を取り出す
   const categories = data?.categories ?? [];

@@ -1,10 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import useSWR from "swr";
-
-// 共通fetcherを読み込む【追加】
-import { fetcher } from "@/app/_libs/fetcher";
+import { useFetch } from "@/app/_hooks/useFetch";
 
 import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
 
@@ -15,14 +12,9 @@ export default function AdminCategoryPage() {
   // アクセストークンを取得する
   const { token } = useSupabaseSession();
 
-  // トークン取得後にAPIを呼び出す【追加】
-  const key: [string, string] | null = token
-    ? ["/api/admin/categories", token]
-    : null;
-
-  // SWRと共通fetcherによるカテゴリー一覧取得（GET）【変更】
+  // 共通Hookによるカテゴリー一覧取得（GET）【変更】
   const { data, error, isLoading } =
-    useSWR<CategoryIndexResponse>(key, fetcher);
+    useFetch<CategoryIndexResponse>("/api/admin/categories", { token });
 
   // 取得したカテゴリー一覧を取り出す【変更】
   const categories = data?.categories ?? [];
