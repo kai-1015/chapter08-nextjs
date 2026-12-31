@@ -12,9 +12,8 @@ export default defineConfig({
   migrations: {
     path: "prisma/migrations",
   },
-
   // データベースの接続先
   datasource: {
-    url: env("DATABASE_URL"),
+    url: env("DIRECT_URL"),
   },
 });

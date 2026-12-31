@@ -1,56 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
-// 共通のカテゴリー型・一覧レスポンス型
-import type { Category, CategoryIndexResponse } from "@/app/_types/Category";
+import { useFetch } from "@/app/_hooks/useFetch";
+
+import { useSupabaseSession } from "@/app/_hooks/useSupabaseSession";
+
+// カテゴリー一覧レスポンス型
+import type { CategoryIndexResponse } from "@/app/_types/Category";
 
 export default function AdminCategoryPage() {
-  // カテゴリー一覧・エラー・取得状況を管理する
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  // アクセストークンを取得する
+  const { token } = useSupabaseSession();
 
-  // カテゴリー一覧を取得する
-  useEffect(() => {
-    const controller = new AbortController();
+  // 共通Hookによるカテゴリー一覧取得（GET）【変更】
+  const { data, error, isLoading } =
+    useFetch<CategoryIndexResponse>("/api/admin/categories", { token });
 
-    const fetchCategories = async () => {
-      try {
-        const res = await fetch("/api/admin/categories", {
-          signal: controller.signal,
-        });
+  // 取得したカテゴリー一覧を取り出す【変更】
+  const categories = data?.categories ?? [];
 
-        if (!res.ok) {
-          throw new Error("カテゴリーを取得できませんでした");
-        }
-
-        const data: CategoryIndexResponse = await res.json();
-
-        // 通信が中止されていなければstateを更新する
-        if (!controller.signal.aborted) {
-          setCategories(data.categories);
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        setError(
-          error instanceof Error
-            ? error.message
-            : "予期しないエラーが発生しました",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchCategories();
-
-    // ページを離れたときに通信を中止する
-    return () => controller.abort();
-  }, []);
+  // トークン取得前も読み込み中として扱う【追加】
+  const loading = !token || isLoading;
 
   return (
     <div>
@@ -67,13 +37,19 @@ export default function AdminCategoryPage() {
       </div>
 
       {/* 読み込み中の表示 */}
-      {isLoading && <p>読み込み中...</p>}
+      {loading && <p>読み込み中...</p>}
 
-      {/* エラー発生時の表示 */}
-      {error && <p className="text-red-500">{error}</p>}
+      {/* エラー発生時の表示【変更】 */}
+      {error && (
+        <p className="text-red-500">
+          {error instanceof Error
+            ? error.message
+            : "予期しないエラーが発生しました"}
+        </p>
+      )}
 
       {/* カテゴリーが存在しない場合 */}
-      {!isLoading && !error && categories.length === 0 && (
+      {!loading && !error && categories.length === 0 && (
         <p>カテゴリーがありません</p>
       )}
 

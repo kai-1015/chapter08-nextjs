@@ -1,5 +1,6 @@
 import { prisma } from "@/app/_libs/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { supabase } from "@/app/_libs/supabase";
 
 // 共通のID検証・入力検証・エラー処理
 import { parseId } from "@/app/_libs/parseId";
@@ -10,16 +11,41 @@ import type { PostShowResponse } from "@/app/_types/Post";
 
 // 記事詳細取得API（GET）
 export const GET = async (
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // IDに対応する記事を取得する
@@ -71,12 +97,37 @@ export const PUT = async (
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // リクエストの入力値を検証する
@@ -90,8 +141,8 @@ export const PUT = async (
       );
     }
 
-    // 検証済みのデータを取り出す
-    const { title, content, categories, thumbnailUrl } = result.data;
+    // 検証済みのデータを取り出す【変更①】
+    const { title, content, categories, thumbnailImageKey } = result.data;
 
     // 複数のDB操作をトランザクションにまとめる
     await prisma.$transaction(async (tx) => {
@@ -103,7 +154,8 @@ export const PUT = async (
         data: {
           title,
           content,
-          thumbnailUrl,
+          // 画像URLではなくStorageの画像キーを保存する【変更②】
+          thumbnailImageKey,
         },
       });
 
@@ -126,24 +178,53 @@ export const PUT = async (
     });
 
     // すべてのDB操作が成功した場合
-    return NextResponse.json({ message: "OK" }, { status: 200 });
+    return NextResponse.json(
+      { message: "OK" },
+      { status: 200 },
+    );
   } catch (error) {
     return handleApiError(error);
   }
 };
 
+
 // 記事削除API（DELETE）
 export const DELETE = async (
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
   try {
+    // リクエストヘッダーからトークンを取得する
+    const token = request.headers.get("Authorization");
+
+    // トークンが存在しない場合は処理を終了する
+    if (!token) {
+      return NextResponse.json(
+        { message: "トークンがありません" },
+        { status: 400 },
+      );
+    }
+
+    // Supabaseでトークンを検証する
+    const { error } = await supabase.auth.getUser(token);
+
+    // トークンが無効な場合はDB操作を行わない
+    if (error) {
+      return NextResponse.json(
+        { message: "認証に失敗しました" },
+        { status: 400 },
+      );
+    }
+
     // URLからIDを取得して検証する
     const { id } = await params;
     const numericId = parseId(id);
 
     if (numericId === null) {
-      return NextResponse.json({ message: "IDが不正です" }, { status: 400 });
+      return NextResponse.json(
+        { message: "IDが不正です" },
+        { status: 400 },
+      );
     }
 
     // IDに対応する記事を削除する
@@ -153,7 +234,10 @@ export const DELETE = async (
       },
     });
 
-    return NextResponse.json({ message: "OK" }, { status: 200 });
+    return NextResponse.json(
+      { message: "OK" },
+      { status: 200 },
+    );
   } catch (error) {
     return handleApiError(error);
   }
